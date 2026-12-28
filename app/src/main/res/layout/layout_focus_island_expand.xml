@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.3.4：超级岛【大岛展开态】自定义 RemoteViews 布局（miui.focus.rv.island.expand）：
+     行1 图标 + 标题(富文本变色) + 副标题 + 票价(右上角)
+     行2 换乘提示（含方向）
+     行3 当前站胶囊 + 后两站白蓝胶囊 + 换乘线路徽标 + 省略号 + 终点胶囊
+     行4 ETA + 结束按钮
+     全部使用 RemoteViews 白名单组件（LinearLayout / TextView / ImageView）。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/islandRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="14dp"
+    android:paddingTop="10dp"
+    android:paddingRight="14dp"
+    android:paddingBottom="10dp">
+
+    <!-- 行1：导航图标 + 标题/副标题 + 票价 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/islandIcon"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:contentDescription="导航"
+            android:scaleType="fitCenter"
+            tools:src="@mipmap/ic_launcher" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/islandTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="15dp"
+                android:textStyle="bold"
+                tools:text="第1站 观音桥 上车站" />
+
+            <TextView
+                android:id="@+id/islandSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#99FFFFFF"
+                android:textSize="12dp"
+                tools:text="3号线(鱼洞方向) · 剩余7站" />
+        </LinearLayout>
+
+        <!-- v469：右上角票价 → 支付宝/微信乘车码按钮（点击跳转乘车码） -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:layout_marginRight="4dp"
+            android:layout_marginTop="1dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/islandQrAlipay"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="支付宝乘车码"
+                android:scaleType="fitCenter" />
+
+            <ImageView
+                android:id="@+id/islandQrWechat"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginLeft="6dp"
+                android:contentDescription="微信乘车码"
+                android:scaleType="fitCenter" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 行2：换乘提示（含方向，v1.0 字号放大更醒目） -->
+    <TextView
+        android:id="@+id/islandXfer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#8D7A62"
+        android:textSize="13dp"
+        tools:text="下一站 红土地 换乘 10号线（王家庄方向）" />
+
+    <!-- 行3：当前站橙胶囊 + 后两站白蓝胶囊 + 换乘徽标 + 省略号 + 终点胶囊 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/islandCurChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/pill_orange"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="110dp"
+            android:paddingLeft="6dp"
+            android:paddingTop="2dp"
+            android:paddingRight="6dp"
+            android:paddingBottom="2dp"
+            android:textColor="#FFFFFF"
+            android:textSize="12dp"
+            android:textStyle="bold"
+            tools:text="6 工贸" />
+
+        <TextView
+            android:id="@+id/islandXfChipA"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_blue"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="10" />
+
+        <TextView
+            android:id="@+id/islandXfChipA2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_green"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="2" />
+
+        <TextView
+            android:id="@+id/islandChip1"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/pill_preview"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="90dp"
+            android:paddingLeft="5dp"
+            android:paddingTop="2dp"
+            android:paddingRight="5dp"
+            android:paddingBottom="2dp"
+            android:textColor="#0072BC"
+            android:textSize="12dp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:text="南坪" />
+
+        <TextView
+            android:id="@+id/islandXfChipB"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_blue"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="10" />
+
+        <TextView
+            android:id="@+id/islandXfChipB2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_green"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="2" />
+
+        <TextView
+            android:id="@+id/islandChip2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/pill_preview"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="90dp"
+            android:paddingLeft="5dp"
+            android:paddingTop="2dp"
+            android:paddingRight="5dp"
+            android:paddingBottom="2dp"
+            android:textColor="#0072BC"
+            android:textSize="12dp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:text="四公里" />
+
+        <TextView
+            android:id="@+id/islandXfChipC"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_blue"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="10" />
+
+        <TextView
+            android:id="@+id/islandXfChipC2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_green"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="2" />
+
+        <TextView
+            android:id="@+id/islandChip3"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/pill_preview"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="90dp"
+            android:paddingLeft="5dp"
+            android:paddingTop="2dp"
+            android:paddingRight="5dp"
+            android:paddingBottom="2dp"
+            android:textColor="#0072BC"
+            android:textSize="12dp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:text="红土地" />
+
+        <TextView
+            android:id="@+id/islandXfChipD"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_blue"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="10" />
+
+        <TextView
+            android:id="@+id/islandXfChipD2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_green"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="2" />
+
+        <TextView
+            android:id="@+id/islandMore"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:text="…"
+            android:textColor="#FFFFFF"
+            android:textSize="14dp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:visibility="visible" android:maxLines="1" android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/islandEndChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:background="@drawable/pill_amber"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="115dp"
+            android:paddingLeft="5dp"
+            android:paddingTop="1.5dp"
+            android:paddingRight="3dp"
+            android:paddingBottom="1.5dp"
+            android:textColor="#1F0F00"
+            android:textSize="12.5dp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:text="四公里" />
+
+        <TextView
+            android:id="@+id/islandEndXfChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_blue"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="10" />
+
+        <TextView
+            android:id="@+id/islandEndXfChip2"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/xfer_green"
+            android:paddingLeft="4dp"
+            android:paddingTop="1dp"
+            android:paddingRight="4dp"
+            android:paddingBottom="1dp"
+            android:textColor="#FFFFFF"
+            android:textSize="9.5dp"
+            android:textStyle="bold"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:maxWidth="44dp"
+            android:visibility="gone"
+            tools:text="2" />
+    </LinearLayout>
+
+    <!-- 分隔线：站点序列与 ETA 之间（ImageView 白名单内，1dp 半透明白，不影响大岛展开） -->
+    <ImageView
+        android:id="@+id/islandDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="4dp"
+        android:background="#33FFFFFF"
+        android:contentDescription="" />
+
+    <!-- 行4：ETA + 结束行程按钮 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/islandEta"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="5dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#A6FFFFFF"
+            android:textSize="13dp"
+            android:textStyle="bold"
+            tools:text="16分钟 · 09:46 到达" />
+
+        <TextView
+            android:id="@+id/islandEndBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginRight="0dp"
+            android:background="@drawable/btn_outline_orange"
+            android:paddingLeft="10dp"
+            android:paddingTop="2dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="2dp"
+            android:text="结束行程"
+            android:textColor="#FFB07A"
+            android:textSize="12dp"
+            android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>

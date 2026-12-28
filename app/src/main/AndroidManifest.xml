@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- v1.6.31：包可见性。Android 11+ 不声明 queries 时 getPackageInfo/getLaunchIntent
+         查不到小米运动健康，导致自检误报「运动健康✗」、跳转按钮也失效 -->
+    <queries>
+        <package android:name="com.xiaomi.hm.health" />
+        <package android:name="com.xiaomi.wearable" />
+        <package android:name="com.xiaomi.xmsf" />
+        <!-- v1.6.33：运动健康在部分 HyperOS 版本换了包名/被系统隐藏，
+             按固定包名查一律失败。声明启动器 intent 可见性后可枚举本机
+             所有可启动应用，按其真实包名匹配「运动健康」 -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- v1.6.29：Android 16 Live Updates（promoted ongoing），星途同款声明 -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- v3.4.0: 路线 API + 前台定位 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Android 14+ 前台服务（行程期间保活，后台 Vibrator 直调豁免） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- v1.0：修复 TransitService(前台定位类型) 启动失败 SecurityException -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+
+    <!-- v1.6.67：地图 App 反向结束导航指令的 signature 权限——只有同签名
+         （本项目自己）能发这条指令，避免第三方伪造广播结束用户行程 -->
+    <permission
+        android:name="com.xiaomi.transitisland.permission.END_MAP_NAVI"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.xiaomi.transitisland.permission.END_MAP_NAVI" />
+
+    <!-- Android 9 及以下写公共 Pictures/HyperIsland 背景图需要 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <!-- v1.0：Shizuku 授权（绕过小米超级岛云端白名单的可选方案） -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+
+    <!-- Android 11+ 包可见性：允许本应用检测 HyperIsland 是否安装；
+         v492：增加微信，否则 getLaunchIntentForPackage 无法看见 com.tencent.mm
+         而返回 null，导致微信乘车码按钮兜底打开浏览器网页
+         v1.4.0：增加小米穿戴/小米运动健康，否则穿戴 SDK 查不到穿戴服务 -->
+    <queries>
+        <package android:name="io.github.hyperisland" />
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.xiaomi.wearable" />
+        <package android:name="com.mi.health" />
+        <!-- v1.5.0：Root 模式点击超级岛跳回发起行程的地图 App，
+             Android 11+ 必须声明包可见性，否则 getLaunchIntentForPackage 返回 null -->
+        <package android:name="com.autonavi.minimap" />
+        <package android:name="com.baidu.BaiduMap" />
+        <package android:name="com.miui.voiceassist" />
+    </queries>
+
+
+    <application
+        android:label="HyperTransitIsland"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="HyperTransitIsland">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".LogActivity"
+            android:exported="false"
+            android:label="本应用日志" />
+
+        <!-- v3.4.0: 设置页 -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="设置" />
+
+        <!-- v1.7.1: 独立关于页（底部导航「关于」进入） -->
+        <activity
+            android:name=".AboutActivity"
+            android:exported="false"
+            android:label="关于" />
+
+        <!-- v1.6.67：只由本应用自己的 PendingIntent 触发（岛/通知/小组件/
+             主页卡的「结束行程」），不再对外导出，防第三方伪造 ACTION_END 清卡 -->
+        <receiver
+            android:name=".EndReceiver"
+            android:exported="false" />
+
+        <!-- v1.6.48：码号焦点通知卡片上的交互按钮（已取餐/已取件/已完成）回调。
+             只由本应用自己的 PendingIntent 拉起，不需要对外导出。 -->
+        <receiver
+            android:name=".FocusActionReceiver"
+            android:exported="false" />
+
+        <!-- 行程前台服务：行程期间运行，后台 Vibrator 直调豁免（修复后台无震动） -->
+        <service
+            android:name=".TransitService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|location">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="transit_navigation" />
+        </service>
+
+        <!-- 4×2 桌面小组件：与大岛展开态同款内容，同步更新 -->
+        <receiver
+            android:name=".TransitWidgetProvider"
+            android:exported="true"
+            android:label="HyperTransitIsland（大）">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/transit_widget_info" />
+        </receiver>
+
+
+        <!-- v1.0：Shizuku 授权提供方（绕过小米超级岛云端白名单的可选方案） -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- v1.1.0：高德联动模式 IPC 桥——高德进程（LSPosed 模块）把行程快照发回主 App；
+             仅接受 com.autonavi.minimap 调用（getCallingPackage 校验），不暴露任何敏感能力 -->
+        <provider
+            android:name=".HookBridgeProvider"
+            android:authorities="com.xiaomi.transitisland.hookbridge"
+            android:exported="true"
+            android:multiprocess="false" />
+
+        <!-- v1.4.0：手表互联零侵入入口——进程启动即初始化 WatchBridge。
+             exported=false 不对外提供数据，initOrder=1000 排在 HookBridgeProvider 之后 -->
+        <provider
+            android:name=".watch.WatchProvider"
+            android:authorities="com.xiaomi.transitisland.watchbridge"
+            android:exported="false"
+            android:initOrder="1000"
+            android:multiprocess="false" />
+
+        <!-- v1.1.0：LSPosed 模块声明（现代 API，入口类见 resources/META-INF/xposed/java_init.list） -->
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="高德公交地铁联动上岛（root）" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="93" />
+
+    </application>
+</manifest>

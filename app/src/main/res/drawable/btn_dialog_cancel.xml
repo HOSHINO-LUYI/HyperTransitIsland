@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.6.19：重启弹窗取消按钮固定深色底（弹窗为固定深色卡片，
+     不随浅色模式变白底，保证文字对比度） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#3A4356" />
+    <corners android:radius="22dp" />
+</shape>

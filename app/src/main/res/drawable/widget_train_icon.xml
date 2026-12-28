@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v487：精致地铁车厢图标（白描边车身 + 半透明白车窗 + 车头灯 + 轮子 + 轨道线） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="16dp"
+    android:viewportWidth="24"
+    android:viewportHeight="20">
+    <!-- 底部轨道线 -->
+    <path
+        android:pathData="M3,18.5 h18"
+        android:strokeColor="#66FFFFFF"
+        android:strokeWidth="1.2" />
+    <!-- 车身（圆角车头向右） -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M2,4 h13 a3.5,3.5 0 0 1 3.5,3.5 v5 a3.5,3.5 0 0 1 -3.5,3.5 h-13 a2,2 0 0 1 -2,-2 v-8 a2,2 0 0 1 2,-2 z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5" />
+    <!-- 车窗 1 -->
+    <path
+        android:pathData="M4.5,6.5 h3.8 v3.5 h-3.8 z"
+        android:fillColor="#66FFFFFF" />
+    <!-- 车窗 2 -->
+    <path
+        android:pathData="M10.2,6.5 h3.8 v3.5 h-3.8 z"
+        android:fillColor="#66FFFFFF" />
+    <!-- 车头灯 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M17.6,9 h1.3 v2 h-1.3 z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1" />
+    <!-- 前轮 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M7,16 m0,-1.4 a1.4,1.4 0 1 1 0,2.8 a1.4,1.4 0 1 1 0,-2.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.2" />
+    <!-- 后轮 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M16.2,16 m0,-1.4 a1.4,1.4 0 1 1 0,2.8 a1.4,1.4 0 1 1 0,-2.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.2" />
+</vector>

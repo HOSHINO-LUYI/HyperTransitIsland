@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.0：上岛环境自检弹窗（卡片式布局，固定深色背景适配深浅色模式） -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/env_dialog_bg"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <!-- 标题区 -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="环境自检"
+        android:textColor="#FFFFFF"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="HyperTransitIsland v1.0 · 系统环境检测"
+        android:textColor="#8A94A6"
+        android:textSize="11sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0.5dp"
+        android:layout_marginTop="14dp"
+        android:background="#24FFFFFF" />
+
+    <!-- 检测项 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="13dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/envDotPerm"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:background="#9CA3AF" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:text="SystemUI 焦点权限"
+            android:textColor="#E8ECF2"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/envValPerm"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#9FB3C8"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/envDotProto"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:background="#9CA3AF" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:text="焦点通知协议"
+            android:textColor="#E8ECF2"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/envValProto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#9FB3C8"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/envDotXposed"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:background="#9CA3AF" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:text="Xposed 环境"
+            android:textColor="#E8ECF2"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/envValXposed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#9FB3C8"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/envDotShizukuRun"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:background="#9CA3AF" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:text="Shizuku 运行"
+            android:textColor="#E8ECF2"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/envValShizukuRun"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#9FB3C8"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/envDotShizukuPerm"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:background="#9CA3AF" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:text="Shizuku 授权"
+            android:textColor="#E8ECF2"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/envValShizukuPerm"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#9FB3C8"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/envDotMode"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:background="#2563EB" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:text="当前绕过方式"
+            android:textColor="#E8ECF2"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/envValMode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#9FB3C8"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0.5dp"
+        android:layout_marginTop="14dp"
+        android:background="#24FFFFFF" />
+
+    <!-- 结论区 -->
+    <LinearLayout
+        android:id="@+id/envConclusionBg"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="#22FFFFFF"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/envConclusion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="—"
+            android:textColor="#E8ECF2"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <Button
+        android:id="@+id/envBtnOk"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/btn_blue"
+        android:minHeight="44dp"
+        android:text="知道了"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp" />
+</LinearLayout>

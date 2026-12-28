@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.6.7：穿戴设备联动卡片（主页 Root / 免 Root 设置页顶部共用）。
+     去掉左上角标题，信息层级：设备名 → 连接状态（醒目）→ 最后同步时间（贴标题左对齐）；
+     已连接：左机型渲染图；未连接：左默认轮廓 + 黑色表盘底 + 放大居中红色感叹号 + 引导文案。
+     “同步”按钮背景随连接状态变化（未连接=灰 / 已连接=绿，Java 侧设置）。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cardWatch"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="14dp"
+    android:background="@drawable/card_bg"
+    android:tag="glass"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <!-- 左：设备图区（已连接机型图 / 未连接默认轮廓 + 黑色表盘 + 感叹号叠层） -->
+        <FrameLayout
+            android:layout_width="112dp"
+            android:layout_height="118dp"
+            android:layout_marginRight="16dp">
+
+            <View
+                android:id="@+id/watchFaceBg"
+                android:layout_width="62dp"
+                android:layout_height="62dp"
+                android:layout_gravity="center"
+                android:background="@drawable/watch_face_bg"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/imgWatchOutline"
+                android:layout_width="112dp"
+                android:layout_height="118dp"
+                android:contentDescription="默认设备轮廓"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_watch_default"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/watchAlert"
+                android:layout_width="112dp"
+                android:layout_height="118dp"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="!"
+                    android:textColor="#FFC62828"
+                    android:textSize="38sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/imgWatch"
+                android:layout_width="112dp"
+                android:layout_height="118dp"
+                android:contentDescription="设备渲染图"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <!-- 右：信息列 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvWatchName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="未连接穿戴设备"
+                android:textColor="@color/text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvWatchState"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="未连接"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/rowWatchTs"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="最后同步时间"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvWatchTs"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="6dp"
+                    android:text="暂无同步"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvWatchHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:lineSpacingExtra="2dp"
+                android:text="请去小米运动健康连接或同步穿戴设备，并确保穿戴设备已安装手表端快应用"
+                android:textColor="@color/text_third"
+                android:textSize="11.5sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnWatchSync"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/btn_sync_gray"
+                android:minHeight="36dp"
+                android:paddingLeft="20dp"
+                android:paddingRight="20dp"
+                android:text="同步"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

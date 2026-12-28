@@ -1,0 +1,8 @@
+plugins {
+    id("com.android.application") version "8.13.2" apply false
+}
+
+// 强制 Java 编译以 UTF-8 读取源文件（源文件为 UTF-8，避免平台 GBK 解码乱码）
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+}

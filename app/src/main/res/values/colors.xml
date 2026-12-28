@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 浅色模式配色 -->
+    <color name="bg">#F2F3F5</color>
+    <color name="card">#FFFFFF</color>
+    <color name="card_stroke">#E2E6EE</color>
+    <!-- v1.6.7：玻璃底透明度下调（更实、卡片内文字更易读） -->
+    <color name="card_glass">#E6FFFFFF</color>
+    <color name="card_glass_stroke">#B3FFFFFF</color>
+    <!-- v1.6.8：导航栏实时模糊层的染色（需透出模糊后的滚动内容，比卡片更通透） -->
+    <color name="nav_glass">#B3FFFFFF</color>
+    <color name="nav_glass_stroke">#B3FFFFFF</color>
+    <color name="nav_active">#2563EB</color>
+    <color name="nav_inactive">#6B7280</color>
+    <color name="text_primary">#1A1C1E</color>
+    <color name="text_secondary">#6B7280</color>
+    <color name="text_third">#9AA0A6</color>
+    <color name="accent">#FF6A00</color>
+    <color name="accent_soft">#FFF1E6</color>
+    <color name="divider">#EEEFF2</color>
+    <!-- v3.5.5：主页/设置页品牌蓝（地图导航风格） -->
+    <color name="brand_blue">#2563EB</color>
+    <color name="brand_blue_soft">#EAF0FE</color>
+    <!-- 信息区浅灰面板（panel_gray 使用） -->
+    <color name="pill_gray_bg">#EDEFF2</color>
+    <!-- 小组件文字颜色（浅色模式：白底深字） -->
+    <!-- v478：小组件恒为深紫玻璃背景，文字统一白色系（深浅色模式一致） -->
+    <color name="widget_title">#FFFFFFFF</color>
+    <color name="widget_sub">#B3FFFFFF</color>
+    <color name="widget_xfer">#B3FFFFFF</color>
+    <color name="widget_more">#E6FFFFFF</color>
+    <color name="widget_eta">#FFE9B84C</color>
+    <color name="widget_empty_text">#B3FFFFFF</color>
+    <color name="widget_divider">#33FFFFFF</color>
+    <color name="widget_progress_track">#33FFFFFF</color>
+    <!-- 预览站点胶囊底色：浅色模式浅蓝底（白底在浅色背景上不可见，改用浅蓝） -->
+    <color name="pill_blue_white_bg">#E8F1FB</color>
+</resources>

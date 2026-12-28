@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 预览站点胶囊：底色按深浅色自适应（浅色模式浅蓝底、深色模式白底，避免白底在浅色背景上不可见）；蓝字在布局中设置 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/pill_blue_white_bg" />
+    <corners android:radius="10dp" />
+</shape>

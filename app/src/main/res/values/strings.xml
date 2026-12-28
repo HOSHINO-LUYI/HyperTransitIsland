@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">公交地铁上岛</string>
+    <string name="xposed_desc">为小米超级岛提供公交/地铁导航上岛（首个测试版适配百度地图）</string>
+</resources>

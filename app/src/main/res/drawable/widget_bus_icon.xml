@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v481：白描边公交车图标（副标题行，公交线路时替代地铁车厢图标） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="17dp"
+    android:height="15dp"
+    android:viewportWidth="24"
+    android:viewportHeight="20">
+    <!-- 车身（圆角矩形描边） -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M3,3 h18 a2,2 0 0 1 2,2 v10 a2,2 0 0 1 -2,2 h-18 a2,2 0 0 1 -2,-2 v-10 a2,2 0 0 1 2,-2 z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.4" />
+    <!-- 车窗横线与分隔 -->
+    <path
+        android:pathData="M3,8 h18"
+        android:strokeColor="#55FFFFFF"
+        android:strokeWidth="1" />
+    <path
+        android:pathData="M9.5,3 v5"
+        android:strokeColor="#55FFFFFF"
+        android:strokeWidth="1" />
+    <path
+        android:pathData="M15,3 v5"
+        android:strokeColor="#55FFFFFF"
+        android:strokeWidth="1" />
+    <!-- 车轮 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M7,15.5 m0,-1.5 a1.5,1.5 0 1 1 0,3 a1.5,1.5 0 1 1 0,-3"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M17,15.5 m0,-1.5 a1.5,1.5 0 1 1 0,3 a1.5,1.5 0 1 1 0,-3"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.2" />
+</vector>

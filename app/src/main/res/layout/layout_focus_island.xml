@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.3.5：超级岛【小岛/胶囊态】自定义 RemoteViews 布局（miui.focus.rv / rvNight / rv.fullAod）
+     左：应用图标 + 线路；右：当前站。
+     信息极简：只显示「线路」与「当前站」，其余交给大岛展开态。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@drawable/rv_card_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="6dp"
+    android:paddingTop="2dp"
+    android:paddingRight="10dp"
+    android:paddingBottom="2dp">
+
+    <ImageView
+        android:id="@+id/islandIcon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:contentDescription="导航"
+        android:scaleType="fitCenter"
+        tools:src="@mipmap/ic_launcher" />
+
+    <TextView
+        android:id="@+id/islandLine"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="5dp"
+        android:background="@drawable/pill_orange"
+        android:paddingLeft="7dp"
+        android:paddingTop="1dp"
+        android:paddingRight="7dp"
+        android:paddingBottom="1dp"
+        android:textColor="#FFFFFF"
+        android:textSize="12dp"
+        android:textStyle="bold"
+        tools:text="3号线" android:maxLines="1" android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/islandCur"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="8dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#FBBF24"
+        android:textSize="15dp"
+        android:textStyle="bold"
+        tools:text="观音桥" />
+
+    <TextView
+        android:id="@+id/islandXf"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="5dp"
+        android:background="@drawable/xfer_blue"
+        android:paddingLeft="5dp"
+        android:paddingTop="1dp"
+        android:paddingRight="5dp"
+        android:paddingBottom="1dp"
+        android:textColor="#FFFFFF"
+        android:textSize="10.5dp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="10" android:maxLines="1" android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/islandXf2"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="4dp"
+        android:background="@drawable/xfer_blue"
+        android:paddingLeft="5dp"
+        android:paddingTop="1dp"
+        android:paddingRight="5dp"
+        android:paddingBottom="1dp"
+        android:textColor="#FFFFFF"
+        android:textSize="10.5dp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="3" android:maxLines="1" android:ellipsize="end" />
+</LinearLayout>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.6.17：底部导航 · 主页图标（圆角描边房屋+门洞，Feather home 风格；
+     旧版 fill+stroke 混用导致开放路径被填成色块，本版纯描边透明填充） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M3,9.5 L12,2.5 L21,9.5 L21,20 A2,2 0 0 1 19,22 L5,22 A2,2 0 0 1 3,20 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9,22 L9,12.5 L15,12.5 L15,22" />
+</vector>

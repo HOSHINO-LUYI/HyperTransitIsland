@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.1.15：媒体大岛自定义布局深色圆角卡片背景（v1.0 改全不透明，避免锁屏圆角外透出系统黑底） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#FF1B1B1F" />
+    <corners android:radius="20dp" />
+</shape>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.6.0：主页标题旁的中性标签胶囊（Root / 设置页分组标签） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F0F2F5" />
+    <corners android:radius="9dp" />
+</shape>

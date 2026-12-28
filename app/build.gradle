@@ -1,0 +1,231 @@
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "com.xiaomi.transitisland"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.xiaomi.transitisland"
+        minSdk = 28
+        targetSdk = 36
+        // v1.1.1：联动模式恢复链路修复（P0 联动恢复冲突/P1 状态一致性/P2 去重）
+        // v1.1.2：高德联动大岛内容修复（站名重复"站"/当前站数字污染/步行定位错位/final误判）
+        // v1.1.3：步行态=步行至+进站口；进站未上车=线路+方向；上车后=线路+当前站
+        // v1.1.4：inport进站口解析+卡层到达权威(终点不同步修复)+curStation空不倒推
+        //         (先下一站后步行修复)+小岛JSON通道三态+震动去重(终点前多次震动修复)
+        // v1.1.5：信息加工利用对齐HMC——候车态wait+5秒到站缓冲+12秒换乘hold
+        //         (防提前刷新下一站)+gpsSignal弱信号标记+percent进度+subTitleItems
+        //         方向兜底+mainText段匹配兜底
+        // v1.1.6：小岛完全对齐HyperMusicCover模板与信息逻辑——左=状态词/方向
+        //         +线路徽章图，右=站名/方向/目的地，ticker=状态词+站名(HMC lockTitle)
+        // v1.1.7：候车左=方向(x()式)、chip短名(B()式)、换乘右=方向规范化、
+        //         ticker=准备换乘（按HMC图一实际渲染对齐）
+        // v1.1.8：完全照搬HMC小岛字段逻辑——修titleItems RichText乱码、候车右=下一班
+        //         时刻「X分钟 进站」（live.subway tripTime）、final右=已到达、到站出口chip、
+        //         非步行左图=线路徽章（HMC badge）
+        // v1.1.9：候车右仅"X分钟"拼进站（修"即将进站 进站"重复）+圆形数字徽章badge()+
+        //         弱信号红图+scene=template_v2+换乘右chip+步行walker（完全对齐HMC）
+        // v1.2.2：OEMUtil 反射宽松匹配（线路名/方向/颜色，公交地铁通用）
+        //         + onGuide 用 OEMGuideData 覆盖 line/dir/color（doRemind 反射失败兜底）
+        //         + 到站 5 秒缓冲（先"到达X站"，再变"下一站"）
+        // v1.4.0：手机↔红米手表6 互联适配（新增穿戴 SDK + watch 桥接，其余功能不变）
+        // v1.4.1：配合手表端 1.4.4——补终点站/手动结束帧/节点兜底，设置页加连接状态与同步
+        // v1.4.6：配合手表端 1.4.6——帧里加线路官方色 lineColor 与三站换乘 cur/next/endTransfer
+        // v1.4.7：重新适配高德最新版（17.00.0.2005）——OPPO 握手触发点改到 NativesModuleWearable，
+        //         修正 il3 arm 字段、补 bizEnd 同步关闭与回调 hashCode/equals；手表帧加
+        //         mustTransfer（当前站即本次行程换乘点），其余功能不变
+        // v1.4.8：适配高德 17.02（17.02.0.2010）——begin 参数已无 WearableService，旧握手
+        //         架构失效。改为 hook OPPO 卡设备 nl3.isSupport 强制成功 + hook 113/103 配置
+        //         工厂 l73/it0.getConfig 注入 OPPO 卡，无需 provider 替身；其余功能不变
+        // v1.4.9：新行程首帧/立即同步时经 NodeApi.launchWearApp 自动拉起手表端快应用，
+        //         用行程指纹去重，同一条行程不重复拉起；数据层与其余功能不变
+        // v1.4.10：高德 Hook 改为版本无关——不再硬编码 nl3/l73/it0/iq0 等混淆类名，
+        //          只挂 AJX 模块 NativesModuleWearable 的公开方法（模块表写死的方法名），
+        //          合成与真机同构的 connect_success / send_success 回调并直读 sendMessage
+        //          载荷；高德 17.03 及以后的小版本更新无需重新适配
+        // v1.4.11：修 17.03 回调签名——Ajx 的 JsFunctionCallback.callback 是 varargs
+        //          (Object[])，上一版直接传 JSONObject 会抛 argument type mismatch，
+        //          导致 113 计划通道被脚本关掉、拿不到 segmentlist（上岛无站序）；
+        //          同时 113 兼容 datas 为数组的形态，并加门控载荷体检日志
+        // v1.6.0：1) 百度快照无线路名时按站序反推（CityStations.detectLine），不再把
+        //          "百度行程 → 终点" 整串当线路名；2) Root 主页精简 + 地图名跟随数据源；
+        //          3) 设置页运行模式前置、上岛通道卡片重排；4) Root 模式保留线路测试；
+        //          5) 首次安装默认 Root 模式
+        // v1.5.0：1) 手表端 1.6.2 配套——compactLine 不再硬截 4 字，改为剥「地名+数字」
+        //          前缀（万盛117路 → 117路）；2) Root / 免 Root 运行模式互斥，切换后只
+        //          显示该模式的页面与功能，上岛通道随模式自动切换；3) Root 模式下点击
+        //          超级岛直接回到发起行程的地图 App（高德/百度），免 Root 仍回本应用；
+        //          4) App 页面 fontScale 钳制 0.85~1.12，超级岛/通知/小组件字号改 dp 并
+        //          补单行省略，适配不同系统字体与字号；5) 测试演示间隔可自定义，默认 5 秒
+        // v1.6.1：1) 手表互联缓存 SDK Node.name 并在设置页 / Root 主页展示设备名；
+        //          2) Root 模式主页底部新增 手表/手环 状态卡片（设备名 + 连接状态），仅 Root 显示；其余功能不变
+        // v1.6.2：1) 手表/手环互联卡片由设置页迁入 Root 主页（含最后应答、立即同步按钮）；
+        //          2) 按设备名匹配 REDMI Watch 6 / 手环9 / 手环11 渲染图并在卡片上方展示，未匹配隐藏
+        // v1.6.4：1) 设备卡加标题“同步到穿戴设备”，未连接显示默认轮廓+红色感叹号+引导文案；
+        //          2) Root 设备卡留主页，免 Root 移到设置页顶部；3) Root 主页新增小组件模板行程卡片
+        // v1.6.5：1) 未连接设备卡重做——黑表盘底、放大居中感叹号、大标题改“未连接穿戴设备”；
+        //          2) 功能卡片模板加描边/圆角与统一间距，深浅色适配；3) 行程卡置顶、标题下分割线、
+        //          副标题改“行程信息上岛 · 版本号”，胶囊只留地图名；4) 底部悬浮导航栏 + 左右滑动切换
+        // v1.6.6：1) 底部导航栏半宽纯图标、抬高离底、切换页面时固定不动（仅内容滑动动画），
+        //          dispatchTouchEvent 修复左右滑动切换失效；2) 功能卡片+导航栏毛玻璃质感
+        //          （氛围层高斯模糊+半透明玻璃底，设置页可开关，深浅色适配）；
+        //          3) 主页行程卡去掉外层卡片边框，直接展示小组件模板行程卡
+        // v1.6.7：1) 导航栏降高（160×46dp）并下调毛玻璃透明度；2) 设备卡去掉“同步到穿戴设备”标题，
+        //          “已连接”字号/颜色加醒目（深浅色分色），“最后应答”改“最后同步时间”、精确到秒并左移；
+        //          3) 同步按钮未连接灰底、已连接绿底；4) 设置页分组重排（运行模式→上岛通道→权限与能力
+        //          →路线数据→外观→线路测试→帮助→关于）、文字排版统一、关于卡片文案精简
+        // v1.6.8：1) 毛玻璃升级为方案一「整层模糊一次、多处复用」——底部导航栏用 BackdropBlurView
+        //          对背后滚动内容做实时高斯模糊（API 31+ saveLayer + Paint RenderEffect），
+        //          氛围层改 AuroraView 缓慢漂移光斑供卡片透出；2) 设置页「线路测试」卡片重排
+        //          （线路选项等高条目、按钮等宽、间隔与自动演示拆成两行）；3) 页面切换动画改为
+        //          小位移 + 淡入 + 轻微缩放 + PathInterpolator 缓动，导航图标加脉冲反馈
+        // v1.6.9：修复 1.6.8 启动白屏闪退 —— BackdropBlurView 改为运行时代码插入（tag="nav_blur"），
+        //          不再在 XML 中声明自定义 View（XML 反射要求 (Context,AttributeSet) 构造，
+        //          1.6.8 只写了 (Context) 构造导致 InflateException）；同时补齐两个构造函数，
+        //          导航栏结构异常时回退旧版背景
+        // v1.6.10：配合手表端 1.6.4 新行程卡片 —— 1) WatchBridge 接收手表端上报的版本号
+        //          （app_info / 每次 get_trip_info 携带 v、vc），落盘并在设备卡"已连接"后显示；
+        //          2) 下发新增 remainMinutes（剩余时间），供手表端"剩余时间"列使用；
+        //          3) 主页/设置页注册 WatchInfoListener，上报到达即刷新设备卡
+        // v1.6.13：联动收尾三修 —— 1) 百度结束同步：hookEndSignals 钩 OEM 管理器
+        //          onNavEndUpdate/notifyNaviEndForOEM 与 OEMUtil.stopBusNaviOrRemind
+        //          （不依赖混淆类名），r1.a 改名时首帧 doRemind 动态发现监听器补钩，
+        //          另加 60s 无快照静默看门狗兜底自动收岛；2) 桌面小组件整卡点击 →
+        //          发起行程的地图 App（openTargetPi 与超级岛同去向），空态点击回主页；
+        //          3) 主页行程卡随快照实时刷新（IslandSender.StateListener，800ms 节流）
+        // v1.6.14：1) 百度线路名/方向/线路色/地铁判定改钩 OEMUtil 返回值（修徽标误显公交）；
+        //          2) 高德 titleItems 剩余站数播报不再污染当前站（修"上车站 7站"）；
+        //          3) 小岛圆形徽标允许 3 位路号（117 不再截成 11）；remain==1 优先"下一站"；
+        //          4) 换乘徽标本线过滤改归一短名比较（轨道交通3号线 vs 3号线）
+        // v1.6.15：trip_end 附带 exitApp 指令——手表端结束卡 3 秒后自动退出快应用，
+        //          修行程结束后手表停留未开始页持续耗电
+        // v1.6.20：内置全部 Redmi/小米 手表与手环机型渲染图（52 张），WatchCardBinder 按机型别名
+        //          顺序匹配；未识别机型回退默认轮廓（行为不变）
+        // v1.6.21：超级小爱码号同步开关迁入手机端设置页；手表端不再承担开关态上报
+        // v1.6.22：码号多卡片列表（MemoryStore）+ 手表端删除/同步关闭反向通道 +
+        //          行程每帧立即推手表（消除联动模式下"手表慢一站"的轮询延迟）
+        // v1.6.24：1) 码号上岛节点未绑定时挂起待绑定成功后补拉，1.2s 延迟再拉一次；
+        //          2) 动作关闭广播 400ms 重试，透传 label/brandName/subtitle，Hook 侧按品牌/店名兜底匹配；
+        //          3) 配合手表端 1.8.12 码号卡片视觉/动画/耗电优化
+        // v1.6.25：智能助理高铁行程取证验证版——新增 com.miui.personalassistant 作用域，
+        //          Hook crgt.h.d/f/i/g/e + CrgtTravelInfo.decryptPersonalInfo 兜底 +
+        //          TravelDataRepository 入口观测；全字段落 App 日志（高铁/高铁事件/RAW），
+        //          不推手表不上岛，验证实机字段后再阶段二接入 WatchBridge
+        // v1.6.26：高铁行程阶段二——取证帧经 WatchBridge 归一化下发手表 train_info
+        //          （active+list、去重节流、到达/取消推 train_clear），手表 1.8.22 新增高铁卡与 train 页
+        // v1.6.50：手机焦点卡换「识别图形组件3（大图）」→ 新图文版式（左品牌大图 + 右文案）
+        // v1.6.56：适配超级小爱 8.4.30(508004030)——管理器 notify 混淆名变为 R，改为按
+        //          (Context,String,SuperIsland,PendingIntent,*,*) 签名匹配，旧版 notify 同签名兼容；
+        //          撤卡主路径改钩系统 NotificationManager.cancel/cancelAll（仅处理已绑定岛卡 id），
+        //          并按签名补充管理器 E(按id)/F(按memoryId) 钩子；新增 SuperIsland
+        //          getTitle/getContent getter 兜底采集（重入保护+800ms 节流+指纹 LRU 去重+码号门控）；
+        //          锚点缺失时 dump 管理器全部方法签名到 LSP 日志。其余链路不变。
+        // v1.6.57：修复手表点「已完成/已取餐」后手表卡消失但手机焦点通知残留——
+        //          MemoryStore 新增 removeByMatch（fp→code+场景中英文归一→品牌/副标题兜底），
+        //          手表动作与焦点按钮命中删除后 forceSync 强制撤/换焦点通知；
+        //          Hook 撤卡回传 onMemoryClear 同样走宽松匹配；关键节点写 App 日志便于导出定位。
+        // v1.6.67：行程卡「结束行程」真正联动地图 App——新增反向结束通道：
+        //          地图进程内（高德/百度）动态注册接收器（signature 权限保护）→ 高德走
+        //          窗口控件文案/id 兜底点击「结束导航/退出导航」+ 返回键 + 确认弹窗；
+        //          百度先走 BusOemGuideManager.onNavEndUpdate 再界面兜底（旧 GalaxyProvider
+        //          广播保留为兜底）；主 App 按 TripOrigin 路由来源、乐观收岛并 12s 抑制
+        //          同一来源旧快照（防岛被旧帧顶回来）；EndReceiver 改 exported=false。
+        // v1.6.68：修复 1.6.67 反向结束脚本在地图处于后台时失效（isShown() 恒 false →
+        //          一个候选都找不到，只能靠返回键收场）：改用「控件自身可见 + 已测量尺寸」
+        //          判定，后台也能点中「结束导航」；脚本只在主进程执行（去掉
+        //          :locationservice/:widgetProvider 的重复注册与 no candidate 噪声）；
+        //          返回键兜底只按一次，避免连按把地图倒退过多页。
+        // v1.6.70：真机定位「后台点不动」根因——地图任务不在前台时，高德对
+        //          performClick / 注入触摸都无响应，返回键只收起导航页、导航会话
+        //          仍在后台继续发帧（抑制 12s 后岛又弹回）。改为两段式：
+        //          先后台试一次点击 → 仍在导航就 moveTaskToFront（高德/百度都持有
+        //          已授权的 REORDER_TASKS）把地图任务拉到前台再点，前台一次即结束；
+        //          结束后若这次是我们强行拉起的，自动 HOME 回桌面。触摸注入增加
+        //          「直接发给控件自身（局部坐标）」这一档。
+        // v1.6.71：真机定位最终根因并修复——在后台点击「结束导航」时，注入的事件
+        //          缺少 SOURCE_TOUCHSCREEN 且只有 DOWN/UP，被高德 Dt 控件消费但
+        //          不触发点击；改成 DOWN→MOVE→UP + setSource(触摸屏) 后，后台
+        //          一次点击即真正结束（日志：p1 退导航按钮已消失 / p4 结束导航成功，
+        //          地图内按钮回落为「开始导航」，导航帧停止，岛不再回弹）。
+        //          同时：前台复查改用 strict（isShown）过滤掉隐藏残留控件；
+        //          moveTaskToFront 降级为兜底；百度内部接口返回 true 也仍走界面确认。
+        // v1.6.72：百度侧真机复现与修复——① 百度导航页真实退出按钮文案是「关闭导航」
+        //          （右下角），旧词表只有「结束/退出导航」，界面兜底永远找不到目标，
+        //          地铁/公交行程点「结束行程」后百度导航照旧继续；词表补「关闭导航」。
+        //          ② id 兜底关键字去掉泛化的 "close"，旧规则会把百度导航页广告条的
+        //          #yellow_banner_close 当成退出按钮点掉（真机日志 score=45 误点）。
+        //          ③ 行程来源三级判定：内存 TripOrigin → 落盘 AppPrefs（进程被系统
+        //          回收后仍能找回）→ 用户偏好兜底，避免百度行程被当成高德去结束。
+        // v1.6.73：百度发起行程后岛「几秒后自己关掉」修复——
+        //          ① 根因：百度在起点/换乘站候车帧（isWaitingStatus）的
+        //          getRemainStopCountInStep 合法地报 0（还没上车，本段未消耗站），
+        //          BaiduSession 直接采信 → LinkedTripAdapter 算出 remainStations=0
+        //          → IslandSender 判 atEnd，5 秒收大岛 / 10 秒结束行程
+        //          （真机日志：wait cur=四公里站 idx=0 remain=0 →「到达终点 5 秒后收起大岛」）。
+        //          ② 三层纠正：百度数据层用站序剩余(size-1-idx)兜底；适配层伪 0 但未到
+        //          终点则按站序回填；渲染层 wait 态一律不算到终点（候车不可能到终点）。
+        //          ③ 顺带：tripKey 去掉 lineName（步行→线路切换会重复拉起手表端）；
+        //          前台服务在联动模式/无定位授权时改用 specialUse 类型，消除每帧
+        //          「Starting FGS with type location … SecurityException」导致的
+        //          stopSelf 与进程保活丢失。
+        // v1.7.0：清理主页两个临时测试卡片及其全部测试代码——
+        //          ① 移除布局 activity_main.xml 的「高铁卡片测试（临时）」(cardTrainDebug)
+        //          与「换乘回放测试（临时）」(cardTransitDebug) 两块面板；
+        //          ② 移除 MainActivity 里对应开关/按钮绑定与 setDebugButtonsEnabled 助手；
+        //          ③ 移除 TrainDebugFixtures / TransferDebugFixtures 两个测试数据类；
+        //          ④ 移除 WatchBridge 的测试覆盖帧通道（sDebugTrainFrame /
+        //          debugPushTrain / debugClearTrain / isDebugTrainActive）与只为它服务的
+        //          deriveTrainFrameStatus，pushTrainFrame 回归「门控 + 真实数据」单路径，
+        //          避免测试覆盖帧压制真实高铁同步。
+        //          真实功能（高铁同步、码号同步、焦点通知、行程岛、结束行程联动）不受影响。
+        // v1.7.1：新增「关于」页与三页底部导航——
+        //          ① 底部悬浮导航栏（layout_bottom_nav）扩为 208dp 三等分：主页 / 设置 / 关于，
+        //          新增 ic_nav_about 图标；
+        //          ② 设置页底部「关于」卡片移除，改为独立 AboutActivity（版式参考
+        //          HyperMusicCover 关于页：顶部图标+应用名+版本随滚动淡出塌陷，顶部「关于」
+        //          标题淡入；卡片分组为更新 / 联系与反馈 / 关于应用 / 开源与致谢）；
+        //          ③ 三页互通：点击与左右滑动切换，主页左滑→设置，设置左右滑→主页/关于，
+        //          关于右滑→设置，导航栏不参与转场动画；
+        //          ④ 关于页新增检查更新（接口待配置，未配置时只做本地版本提示）、
+        //          更新日志弹窗、QQ 群 1063055807 拉起/复制群号、开源依赖与致谢弹窗。
+        versionCode = 701
+        versionName = "1.7.1"
+        // 地图 Web API Key 优先读设置页保存值，此处为默认空值；
+        // 空值时自动降级内置测试线路，不填也能运行。
+        buildConfigField("String", "BAIDU_AK", "\"\"")
+        buildConfigField("String", "AMAP_AK", "\"\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    buildTypes {
+        release {
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+        encoding = "UTF-8"
+    }
+}
+
+dependencies {
+    // v1.4.0：小米穿戴互联 SDK（手机↔手表 MessageApi/NodeApi/AuthApi），本地 AAR
+    implementation files('libs/xms-wearable-lib_1.4_release.aar')
+    // v3.2.0：纯标准通知 API，无第三方依赖。
+    // v1.0：Shizuku 授权（绕过小米超级岛云端白名单，可选方案）
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    // v1.1.0：LSPosed 现代 API（高德联动模式）。compileOnly——框架在运行时提供，
+    // 打包进 APK 会遮蔽真实实现（参考 HyperMusicCover 同款用法）
+    compileOnly("io.github.libxposed:api:102.0.0")
+}
+
+
+
+

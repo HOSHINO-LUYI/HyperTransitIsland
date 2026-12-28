@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v1.0：主按钮——品牌蓝（与整体地图导航风格统一，替代原橙色 accent） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#2563EB" />
+    <corners android:radius="22dp" />
+</shape>

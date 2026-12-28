@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.5.6：次要按钮（ripple 按压动效，圆角保持原 22dp 供换向圆形钮使用） -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#26000000">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/divider" />
+            <corners android:radius="22dp" />
+        </shape>
+    </item>
+</ripple>

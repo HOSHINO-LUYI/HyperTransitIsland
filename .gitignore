@@ -1,0 +1,34 @@
+# ---- Gradle / Android ----
+.gradle/
+.gradle-home/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+lint-results*.html
+
+# ---- 签名与密钥（绝不入库）----
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+
+# ---- 发布产物与本地调试证据 ----
+dist/
+test-logs/
+*.apk
+*.aab
+*.ap_
+*.log
+
+# ---- 本地参考素材（第三方文档/截图，不随仓库分发）----
+_cache/
+*.pdf
+
+# ---- 厂商闭源 SDK（见 README「构建」一节）----
+app/libs/*.aar

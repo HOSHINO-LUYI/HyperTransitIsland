@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v3.5.6：主页/设置页浅色渐变背景（地图天蓝 → 浅灰） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#E8F0FE"
+        android:endColor="#F2F3F5" />
+</shape>
