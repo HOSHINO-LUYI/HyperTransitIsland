@@ -331,11 +331,23 @@ public class AboutActivity extends Activity {
         String body = notes == null || notes.trim().isEmpty()
                 ? "发现新版本 v" + remoteVersion + "。\n\n点击下方按钮从 GitHub 下载并安装。"
                 : notes.trim();
-        body = body.replaceAll("(?m)^#{1,6}\\s*", "")
+        // 标题已经展示版本号，正文里的 Markdown 标题整行移除，避免重复占用弹窗高度。
+        body = body.replaceAll("(?m)^\\s*#{1,6}\\s*.*$", "")
                 .replace("**", "")
-                .replace("`", "");
+                .replace("`", "")
+                .replaceAll("\\n{3,}", "\n\n")
+                .trim();
 
         Dialog dialog = showDialog("发现新版本 v" + remoteVersion, body, true);
+        TextView message = dialog.findViewById(R.id.dialogMessage);
+        if (message != null) {
+            // 更新日志可能很长：限制正文高度并在 TextView 内部滚动，保证底部按钮始终可见。
+            int maxMessageHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.50f);
+            message.setMaxHeight(maxMessageHeight);
+            message.setVerticalScrollBarEnabled(true);
+            message.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+            message.setMovementMethod(new android.text.method.ScrollingMovementMethod());
+        }
         TextView primary = dialog.findViewById(R.id.btnDialogPrimary);
         TextView secondary = dialog.findViewById(R.id.btnDialogSecondary);
         if (primary != null) {
