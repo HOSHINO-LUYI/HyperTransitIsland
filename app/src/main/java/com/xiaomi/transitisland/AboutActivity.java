@@ -110,6 +110,7 @@ public class AboutActivity extends Activity {
         bindCreditsCard();
         setupBottomNav();
         registerApkDownloadReceiver();
+        ChangelogCache.pruneOldVersions(this);
         prefetchChangelogAfterUpgrade();
     }
 
@@ -519,10 +520,10 @@ public class AboutActivity extends Activity {
     }
 
     private boolean saveCurrentChangelogIfMatched(String body) {
-        if (body == null || body.trim().isEmpty()) return false;
-        // CDN 可能短暂仍返回上一版日志；不能把旧内容缓存到新版本键下，否则会停止自动刷新。
-        if (!body.contains("v" + versionName())) return false;
-        ChangelogCache.saveCurrent(this, body);
+        String currentSection = extractCurrentChangelog(body);
+        if (currentSection == null) return false;
+        // 只缓存当前版本段落；CDN 短暂返回旧文件时不会写入新版本缓存键。
+        ChangelogCache.saveCurrent(this, currentSection);
         return true;
     }
 
@@ -536,30 +537,29 @@ public class AboutActivity extends Activity {
         primary.setOnClickListener(v -> dialog.dismiss());
         secondary.setVisibility(View.GONE);
 
-        String cached = ChangelogCache.current(this);
-        if (cached != null && !cached.trim().isEmpty()) {
+        String cached = extractCurrentChangelog(ChangelogCache.current(this));
+        if (cached != null) {
             showChangelogContent(dialog, message, content, primary, secondary, cached);
             return;
         }
 
-        String bundled = bundledChangelog();
-        String stale = ChangelogCache.lastRaw(this);
-        if (bundled != null && !bundled.trim().isEmpty()) {
+        final String bundled = extractCurrentChangelog(bundledChangelog());
+        if (bundled != null) {
             showChangelogContent(dialog, message, content, primary, secondary, bundled);
-        } else if (stale != null && !stale.trim().isEmpty()) {
-            showChangelogContent(dialog, message, content, primary, secondary, stale);
         } else {
             showChangelogLoading(message, content, primary, secondary);
         }
 
         fetchChangelog((body, error) -> {
             if (isFinishing() || !dialog.isShowing()) return;
-            boolean remoteMatched = saveCurrentChangelogIfMatched(body);
-            String effective = remoteMatched ? body : preferCurrentChangelog(body, bundled);
-            if (effective != null && !effective.trim().isEmpty()) {
-                showChangelogContent(dialog, message, content, primary, secondary, effective);
-            } else if (bundled == null && ChangelogCache.current(this) == null
-                    && ChangelogCache.lastRaw(this) == null) {
+            String remoteSection = extractCurrentChangelog(body);
+            if (remoteSection != null) {
+                ChangelogCache.saveCurrent(this, remoteSection);
+                showChangelogContent(dialog, message, content, primary, secondary,
+                        remoteSection);
+            } else if (bundled != null) {
+                showChangelogContent(dialog, message, content, primary, secondary, bundled);
+            } else if (ChangelogCache.current(this) == null) {
                 showChangelogError(dialog, message, content, primary, secondary, error);
             }
         });
@@ -601,13 +601,16 @@ public class AboutActivity extends Activity {
         primary.setText("重试");
         primary.setOnClickListener(v -> {
             showChangelogLoading(message, content, primary, secondary);
-            String bundled = bundledChangelog();
+            final String bundled = extractCurrentChangelog(bundledChangelog());
             fetchChangelog((body, err) -> {
                 if (isFinishing() || !dialog.isShowing()) return;
-                boolean remoteMatched = saveCurrentChangelogIfMatched(body);
-                String effective = remoteMatched ? body : preferCurrentChangelog(body, bundled);
-                if (effective != null && !effective.trim().isEmpty()) {
-                    showChangelogContent(dialog, message, content, primary, secondary, effective);
+                String remoteSection = extractCurrentChangelog(body);
+                if (remoteSection != null) {
+                    ChangelogCache.saveCurrent(this, remoteSection);
+                    showChangelogContent(dialog, message, content, primary, secondary,
+                            remoteSection);
+                } else if (bundled != null) {
+                    showChangelogContent(dialog, message, content, primary, secondary, bundled);
                 } else {
                     showChangelogError(dialog, message, content, primary, secondary, err);
                 }
@@ -619,16 +622,58 @@ public class AboutActivity extends Activity {
     }
 
     /**
-     * 远程日志已包含当前版本时优先使用远程内容；否则使用随包日志，
-     * 避免 CDN/GitHub 尚未同步时把旧版本日志当成最新结果展示和缓存。
+     * 从完整 CHANGELOG 中提取当前版本段落。产品要求只展示当前版本，
+     * 因此远程文件即使仍保留历史版本，也不会把旧段落渲染到弹窗或写入缓存。
      */
-    private String preferCurrentChangelog(String remote, String bundled) {
-        if (remote != null && !remote.trim().isEmpty()
-                && remote.contains("v" + versionName())) {
-            return remote;
+    private String extractCurrentChangelog(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return null;
+
+        String normalized = raw.replace("\r\n", "\n").replace('\r', '\n');
+        String[] lines = normalized.split("\n");
+        int start = -1;
+        int headingLevel = Integer.MAX_VALUE;
+        java.util.regex.Pattern versionPattern = java.util.regex.Pattern.compile(
+                "(?i)(?<![0-9A-Za-z.])v?"
+                        + java.util.regex.Pattern.quote(versionName())
+                        + "(?![0-9.])");
+
+        for (int i = 0; i < lines.length; i++) {
+            String trimmed = lines[i].trim();
+            int level = markdownHeadingLevel(trimmed);
+            if (level > 0 && versionPattern.matcher(trimmed).find()) {
+                start = i;
+                headingLevel = level;
+                break;
+            }
         }
-        if (bundled != null && !bundled.trim().isEmpty()) return bundled;
-        return remote;
+        if (start < 0) return null;
+
+        int end = lines.length;
+        for (int i = start + 1; i < lines.length; i++) {
+            int level = markdownHeadingLevel(lines[i].trim());
+            if (level > 0 && level <= headingLevel) {
+                end = i;
+                break;
+            }
+        }
+
+        StringBuilder sb = new StringBuilder();
+        for (int i = start; i < end; i++) {
+            if (i > start) sb.append('\n');
+            sb.append(lines[i]);
+        }
+        String section = sb.toString().trim();
+        return section.isEmpty() ? null : section;
+    }
+
+    private int markdownHeadingLevel(String line) {
+        if (line == null) return 0;
+        int level = 0;
+        while (level < line.length() && line.charAt(level) == '#') level++;
+        if (level > 0 && level < line.length() && line.charAt(level) == ' ') {
+            return level;
+        }
+        return 0;
     }
 
     private String bundledChangelog() {

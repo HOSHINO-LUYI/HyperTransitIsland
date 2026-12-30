@@ -47,9 +47,22 @@ final class ChangelogCache {
                 .apply();
     }
 
-    /** 当前版本拉取失败时，允许展示上一版本成功缓存，避免弹窗完全无内容。 */
-    static String lastRaw(Context context) {
-        if (context == null) return null;
-        return prefs(context).getString(KEY_LAST_RAW, null);
+    /**
+     * 产品要求更新日志只展示当前版本。升级到新版本后，删除旧版本按版本保存的缓存，
+     * 同时清理不再作为兜底使用的上一版原文，避免历史日志残留在应用私有目录。
+     */
+    static void pruneOldVersions(Context context) {
+        if (context == null) return;
+        SharedPreferences sp = prefs(context);
+        String currentKey = currentKey(context);
+        SharedPreferences.Editor editor = sp.edit();
+        for (String key : sp.getAll().keySet()) {
+            if (key.startsWith("changelog_") && !key.equals(currentKey)) {
+                editor.remove(key);
+            }
+        }
+        editor.remove(KEY_LAST_RAW);
+        editor.remove(KEY_LAST_VERSION);
+        editor.apply();
     }
 }

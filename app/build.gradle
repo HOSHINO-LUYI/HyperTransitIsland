@@ -200,9 +200,10 @@ android {
         // v1.7.5：日志页转场动画、首次启动欢迎动画与设置页回放、补充手表端参考项目致谢。
         // v1.7.6：欢迎页文案调整，新增权限检测/授予与运行模式选择引导页。
         // v1.7.7：欢迎页按模式展示 Shizuku/Root/白名单/作用域重启，新增风险与开源须知页。
-        // v1.7.8：仅用于 GitHub Release 在线检查/下载安装链路测试，功能与日志沿用 v1.7.7。
-        versionCode = 708
-        versionName = "1.7.8"
+        // v1.7.8：GitHub Release 在线检查/下载安装链路测试包。
+        // v1.7.9：更新日志仅展示当前版本，日志内容沿用 v1.7.8。
+        versionCode = 709
+        versionName = "1.7.9"
         buildConfigField "String", "BUILD_TIME", "\"${appBuildTime}\""
         // 地图 Web API Key 优先读设置页保存值，此处为默认空值；
         // 空值时自动降级内置测试线路，不填也能运行。
