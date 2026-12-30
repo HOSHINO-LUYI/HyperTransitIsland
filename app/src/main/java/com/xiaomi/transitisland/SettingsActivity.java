@@ -58,6 +58,7 @@ public class SettingsActivity extends Activity {
     private TextView tvModeHint;
     private EditText etDemoSec;
     private static final int REQ_SHIZUKU = 7001;
+    private static final int REQ_PICK_CUSTOM_BG = 7012;
     // v1.0：测试线路统一走 TripManager（全局，切换页面/退后台自动演示继续运行）
     private int selTestRoute = 0;
     private static final String PREF_TEST_AUTO = "test_auto";
@@ -104,6 +105,8 @@ public class SettingsActivity extends Activity {
                 GlassFx.applyPage(this);
             });
         }
+        bindCustomBackground();
+        bindWelcomeReplay();
 
         tvNotifPerm = findViewById(R.id.tvNotifPerm);
         tvLocPerm = findViewById(R.id.tvLocPerm);
@@ -301,9 +304,6 @@ public class SettingsActivity extends Activity {
                 TripManager.get().stopDemoAuto();
             }
         });
-        findViewById(R.id.btnLog).setOnClickListener(v ->
-                startActivity(new Intent(this, LogActivity.class)));
-
         // v513：一键直接添加 4×2 桌面小组件（复用 requestPinAppWidget）
         findViewById(R.id.btnAddWidget).setOnClickListener(v -> {
             try {
@@ -476,6 +476,12 @@ public class SettingsActivity extends Activity {
             MainActivity.slideContent(findViewById(R.id.settingsScroll), -1);
         }
         refresh();
+        // v1.7.6：从欢迎页回放切换运行模式后，同步设置页单选按钮状态。
+        if (rbTripSelf != null && rbTripLinked != null) {
+            boolean root = AppPrefs.isRootMode(this);
+            rbTripSelf.setChecked(!root);
+            rbTripLinked.setChecked(root);
+        }
         // v504：与主页面数据源状态同步——切回设置页时刷新切换按钮文案
         View btnS = findViewById(R.id.btnSourceSettings);
         View btnS2 = findViewById(R.id.btnSourceSettingsBaidu);
@@ -489,6 +495,89 @@ public class SettingsActivity extends Activity {
                     && !TripManager.get().currentState().ended) {
                 TripManager.get().startDemoAuto();
             }
+        }
+    }
+
+    private void bindCustomBackground() {
+        View row = findViewById(R.id.rowCustomBg);
+        if (row == null) return;
+        updateCustomBackgroundState();
+        row.setOnClickListener(v -> pickCustomBackground());
+        row.setOnLongClickListener(v -> {
+            if (!AppBackground.exists(this)) {
+                Toast.makeText(this, "当前已是默认背景", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            AppBackground.clear(this);
+            GlassFx.applyPage(this);
+            updateCustomBackgroundState();
+            Toast.makeText(this, "已恢复默认背景", Toast.LENGTH_SHORT).show();
+            return true;
+        });
+    }
+
+    private void bindWelcomeReplay() {
+        View row = findViewById(R.id.rowWelcome);
+        if (row == null) return;
+        row.setOnClickListener(v -> {
+            try {
+                Intent intent = new Intent(this, WelcomeActivity.class);
+                intent.putExtra(WelcomeActivity.EXTRA_REPLAY, true);
+                startActivity(intent);
+                overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+            } catch (Throwable t) {
+                AppLog.e("openWelcomeReplay: " + t);
+                Toast.makeText(this, "无法打开欢迎页", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** 优先直接拉起系统相册；个别 ROM 无相册选择 Activity 时退回文档选择器。 */
+    private void pickCustomBackground() {
+        try {
+            Intent gallery = new Intent(Intent.ACTION_PICK,
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+            gallery.setType("image/*");
+            gallery.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(gallery, REQ_PICK_CUSTOM_BG);
+            return;
+        } catch (Throwable t) {
+            AppLog.e("pickCustomBackground gallery: " + t);
+        }
+        try {
+            Intent documents = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            documents.addCategory(Intent.CATEGORY_OPENABLE);
+            documents.setType("image/*");
+            documents.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(documents, REQ_PICK_CUSTOM_BG);
+        } catch (Throwable t) {
+            AppLog.e("pickCustomBackground documents: " + t);
+            Toast.makeText(this, "无法打开相册，请检查系统相册是否可用",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void updateCustomBackgroundState() {
+        TextView state = findViewById(R.id.tvCustomBgState);
+        if (state == null) return;
+        state.setText(AppBackground.exists(this)
+                ? "已使用自定义壁纸 · 点击更换，长按恢复默认"
+                : "从相册选择壁纸；长按恢复默认背景");
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_PICK_CUSTOM_BG) return;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        boolean ok = AppBackground.importUri(this, uri);
+        if (ok) {
+            GlassFx.applyPage(this);
+            updateCustomBackgroundState();
+            Toast.makeText(this, "背景已更新", Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "图片读取失败，请换一张试试", Toast.LENGTH_SHORT).show();
         }
     }
 

@@ -2,6 +2,8 @@ plugins {
     id("com.android.application")
 }
 
+def appBuildTime = new Date().format("yyyy-MM-dd HH:mm", TimeZone.getTimeZone("Asia/Shanghai"))
+
 android {
     namespace = "com.xiaomi.transitisland"
     compileSdk = 36
@@ -190,8 +192,18 @@ android {
         //          关于右滑→设置，导航栏不参与转场动画；
         //          ④ 关于页新增检查更新（接口待配置，未配置时只做本地版本提示）、
         //          更新日志弹窗、QQ 群 1063055807 拉起/复制群号、开源依赖与致谢弹窗。
-        versionCode = 701
-        versionName = "1.7.1"
+        // v1.7.2：关于页改版（GitHub 远程更新日志、开发者/仓库/酷安/致谢链接、圆角弹窗），
+        //         底部关于图标统一为描边风格；设置页新增等比裁剪的自定义壁纸背景。
+        // v1.7.3：关于页细节修正（开发者名称/头像、移除悬浮标题、弹窗滚动与点击兜底），
+        //         设置页移除重复日志入口，壁纸选择改为直接拉起相册，关于图标略微放大。
+        // v1.7.4：关于页补充构建信息、赞赏入口、更新日志按版本缓存，优化弹窗与点击反馈。
+        // v1.7.5：日志页转场动画、首次启动欢迎动画与设置页回放、补充手表端参考项目致谢。
+        // v1.7.6：欢迎页文案调整，新增权限检测/授予与运行模式选择引导页。
+        // v1.7.7：欢迎页按模式展示 Shizuku/Root/白名单/作用域重启，新增风险与开源须知页。
+        // v1.7.8：仅用于 GitHub Release 在线检查/下载安装链路测试，功能与日志沿用 v1.7.7。
+        versionCode = 708
+        versionName = "1.7.8"
+        buildConfigField "String", "BUILD_TIME", "\"${appBuildTime}\""
         // 地图 Web API Key 优先读设置页保存值，此处为默认空值；
         // 空值时自动降级内置测试线路，不填也能运行。
         buildConfigField("String", "BAIDU_AK", "\"\"")

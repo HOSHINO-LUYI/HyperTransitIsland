@@ -22,6 +22,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- v3.4.0: 路线 API + 前台定位 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Android 14+ 前台服务（行程期间保活，后台 Vibrator 直调豁免） -->
@@ -94,6 +95,13 @@
             android:name=".AboutActivity"
             android:exported="false"
             android:label="关于" />
+
+        <!-- v1.7.5: 首次启动欢迎动画；设置页可回放 -->
+        <activity
+            android:name=".WelcomeActivity"
+            android:exported="false"
+            android:label="欢迎"
+            android:theme="@style/AppTheme" />
 
         <!-- v1.6.67：只由本应用自己的 PendingIntent 触发（岛/通知/小组件/
              主页卡的「结束行程」），不再对外导出，防第三方伪造 ACTION_END 清卡 -->

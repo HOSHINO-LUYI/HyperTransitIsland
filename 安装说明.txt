@@ -1,0 +1,52 @@
+公交地铁上岛 v3.1.0 —— HyperIsland ToolKit 六行样式版
+====================================================
+
+【这版做了什么（相比 v3.0.0）】
+- 在 App 内引入 HyperIsland ToolKit（io.github.d4viddf:hyperisland_kit:0.4.4，
+  HyperIsland 官方自带的布局库），【直接在 App 进程里生成 SystemUI 的
+  超级岛协议 JSON + 图标/按钮资源】，不再把布局拼装交给 HyperIsland。
+- HyperIsland 检测到通知里已有 miui.focus.param 后会【原样透传】，
+  由 SystemUI 直接消费协议组件 —— 绕开 HyperIsland 的通用模板限制，
+  也绕开小米官方模板限制。
+- 六行布局（= 你自己设计的网页预览）：
+  · 小岛：导航图标 + 行程进度环
+  · 大岛：左=线路·区间（图标+文字）  右=剩余站·分钟
+         进度环 + 预计到达时间
+  · 焦点：标题 + 多行正文（当前站/下一站/换乘/剩余/ETA/票价）
+  · 换乘预告：有换乘信息时显示提示行
+  · 按钮：结束行程
+- 通知为 ongoing + updatable（可原地更新，不闪烁）
+
+════════ 安装与上岛（与 v3.0.0 完全相同，按顺序） ════════
+
+【第1步】HyperIsland（如果已装好可跳过）
+1. 安装 HyperIsland-v3.1.2.apk
+2. LSPosed → 模块 → 启用 HyperIsland → 重启设备
+
+【第2步】应用适配（★ 上岛开关在这）
+1. 打开「HyperIsland」App → 应用适配
+2. 搜索 transitisland → 勾选 com.xiaomi.transitisland
+3. ★ 勾选后必须【重启 SystemUI】或重启设备
+
+【第3步】本应用
+1. 安装 公交地铁上岛_v3.1.0（直接覆盖旧版）
+2. 打开 → 顶部「运行环境」确认 HyperIsland 已安装 + 通知权限已开启
+3. 点「发送测试通知」→ 看超级岛是否按六行布局渲染
+   （「行进一站」/「自动演示」= 通知原地更新）
+
+【预期效果】
+- 小岛：图标 + 橙色进度环
+- 下拉大岛：线路·区间 / 剩余站·分钟 / 进度环+ETA / 换乘提示 / 结束行程
+- 通知栏列表：标题 + 多行正文
+
+【验证反馈（如果样式不对）】
+1. 如果【完全没上岛】：说明透传链路上 HyperIsland 没放行 ——
+   查 HyperIsland 日志里有没有 transitisland 的 template=notification_island
+2. 如果【上岛了但样式还是默认模板】：说明 SystemUI 没消费我们的 param ——
+   抓模块日志（App 内「日志」按钮）看有没有 "param 已注入 (ToolKit v0.4.4)"
+   以及 "ToolKit isSupported=true"
+3. 以上两个都正常仍不对：把日志发回来（含 HyperIsland 详细日志）
+
+【安全】零 Xposed 注入、零 root 操作、零 SystemUI 改写；所有改动都在
+App 自己进程内生成通知，与正常 App 发通知同等风险，不会卡死系统。
+异常时 LSPosed 停用 HyperIsland 即恢复。

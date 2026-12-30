@@ -43,9 +43,13 @@ public final class GlassFx {
             if (!(root instanceof ViewGroup)) return;
             ViewGroup page = (ViewGroup) root;
 
-            // 氛围光斑层：置于页面最底层，仅从卡片间隙与半透明卡片中透出
+            // v1.7.2：用户自定义壁纸始终位于最底层；存在壁纸时不再叠加氛围光斑，避免改变原图观感。
+            boolean customBg = AppBackground.exists(a);
+            AppBackground.apply(a, page);
+
+            // 氛围光斑层：置于壁纸之上、内容之下，仅从卡片间隙与半透明卡片中透出
             View aurora = page.findViewWithTag("glass_aurora");
-            if (on) {
+            if (on && !customBg) {
                 if (aurora == null) {
                     aurora = new AuroraView(a);
                     aurora.setTag("glass_aurora");

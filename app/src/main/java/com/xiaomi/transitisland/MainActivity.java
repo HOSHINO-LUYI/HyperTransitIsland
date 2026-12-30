@@ -111,6 +111,15 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         AppLog.init(this); // v522：日志持久化初始化
+        if (!WelcomeActivity.isSeen(this)) {
+            Intent welcome = new Intent(this, WelcomeActivity.class);
+            welcome.putExtra(WelcomeActivity.EXTRA_REPLAY, false);
+            welcome.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(welcome);
+            overridePendingTransition(R.anim.fade_in, 0);
+            finish();
+            return;
+        }
         setStatusBarImmersive();
         setContentView(R.layout.activity_main);
         GlassFx.applyPage(this); // v1.6.6：毛玻璃质感（随设置开关）

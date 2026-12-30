@@ -18,6 +18,10 @@
     <color name="accent">#FF6A00</color>
     <color name="accent_soft">#FFF1E6</color>
     <color name="divider">#EEEFF2</color>
+    <color name="dialog_surface">#FFFFFFFF</color>
+    <color name="dialog_scrim">#66000000</color>
+    <color name="dialog_item_bg">#F3F5F9</color>
+    <color name="about_row_ripple">#142563EB</color>
     <!-- v3.5.5：主页/设置页品牌蓝（地图导航风格） -->
     <color name="brand_blue">#2563EB</color>
     <color name="brand_blue_soft">#EAF0FE</color>

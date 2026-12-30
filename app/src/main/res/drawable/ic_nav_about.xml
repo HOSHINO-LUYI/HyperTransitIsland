@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v1.7.1：底部导航 · 关于图标（描边圆形 + 实心 i，Feather info 风格，与主页/设置的纯描边风格一致） -->
+<!-- v1.7.2：与主页/设置一致的纯描边 Feather 风格，统一 1.8 描边和 22dp 显示尺寸 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -8,17 +8,21 @@
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FF000000"
-        android:strokeWidth="1.7"
+        android:strokeWidth="1.8"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M12,2.7 A9.3,9.3 0 1 0 12,21.3 A9.3,9.3 0 1 0 12,2.7 Z" />
-    <path
-        android:fillColor="#FF000000"
-        android:pathData="M12,6.4 m-1.15,0 a1.15,1.15 0 1,0 2.3,0 a1.15,1.15 0 1,0 -2.3,0" />
+        android:pathData="M12,3 A9,9 0 1 0 12,21 A9,9 0 1 0 12,3 Z" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FF000000"
-        android:strokeWidth="1.7"
+        android:strokeWidth="1.8"
         android:strokeLineCap="round"
-        android:pathData="M12,10.8 L12,17.1" />
+        android:strokeLineJoin="round"
+        android:pathData="M12,11 L12,16" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M12,8 L12.01,8" />
 </vector>

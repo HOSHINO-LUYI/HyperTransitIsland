@@ -1,51 +1,95 @@
 package com.xiaomi.transitisland;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
+import android.app.DownloadManager;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.GestureDetector;
+import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.widget.Button;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.view.Window;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * v1.7.1：独立「关于」页（参考 HyperMusicCover 关于页版式）。
+ * v1.7.2：独立「关于」页。
  *
- * 版式：顶部大图标 + 应用名 + 版本号作为主视觉，随滚动按比例淡出并轻微缩小；
- * 同时顶部「关于」标题在滚动后半程淡入，形成参考页那种「主视觉塌陷成标题」的效果。
- * 主视觉下方是四组卡片：更新、联系与反馈、关于应用、开源与致谢。
- *
- * 与主页 / 设置页共用同一套底部悬浮导航（layout_bottom_nav），三页互通：
- * 主页 ←→ 设置 ←→ 关于，支持点击与左右滑动手势切换，导航栏本身不参与转场。
+ * 顶部主视觉随滚动塌陷；下方为开发者、更新、反馈、简介与开源链接卡片。
+ * 更新日志优先读取 GitHub 仓库中的 CHANGELOG.md；远程缺少当前版本时使用随包 assets 兜底。
  */
 public class AboutActivity extends Activity {
 
-    /** 官方 QQ 群号（用户提供） */
     private static final String QQ_GROUP = "1063055807";
+    private static final String GITHUB_OWNER = "HOSHINO-LUYI";
+    private static final String GITHUB_REPO = "HyperTransitIsland";
+    private static final String REPO_URL =
+            "https://github.com/" + GITHUB_OWNER + "/" + GITHUB_REPO;
+    private static final String PROFILE_URL = "https://github.com/" + GITHUB_OWNER;
+    private static final String LATEST_RELEASE_URL =
+            "https://api.github.com/repos/" + GITHUB_OWNER + "/" + GITHUB_REPO
+                    + "/releases/latest";
+    private static final String COOLAPK_URL = "https://www.coolapk.com/u/22313034";
+    private static final String[] CHANGELOG_URLS = new String[]{
+            "https://cdn.jsdelivr.net/gh/" + GITHUB_OWNER + "/" + GITHUB_REPO
+                    + "@main/CHANGELOG.md",
+            "https://fastly.jsdelivr.net/gh/" + GITHUB_OWNER + "/" + GITHUB_REPO
+                    + "@main/CHANGELOG.md",
+            "https://raw.githubusercontent.com/" + GITHUB_OWNER + "/" + GITHUB_REPO
+                    + "/main/CHANGELOG.md",
+            "https://api.github.com/repos/" + GITHUB_OWNER + "/" + GITHUB_REPO
+                    + "/contents/CHANGELOG.md?ref=main"
+    };
 
-    /**
-     * 更新检查接口（用户后续提供后填入，例如返回 JSON：
-     * {"versionCode":702,"versionName":"1.7.2","notes":"...","url":"https://.../app.apk"}）。
-     * 为空表示尚未配置更新源，此时「检查更新」只做本地版本提示，不会发网络请求。
-     */
-    private static final String UPDATE_API = "";
+    /** 仅展示项目名与地址；包含手机端、手表端和官方文档。 */
+    private static final String[][] CREDITS = new String[][]{
+            {"LSPosed", "https://github.com/LSPosed/LSPosed"},
+            {"libxposed API", "https://github.com/libxposed/api"},
+            {"HyperMusicCover", "https://github.com/zyl6932/HyperMusicCover"},
+            {"HyperIsland-ToolKit", "https://github.com/D4vidDf/HyperIsland-ToolKit"},
+            {"票灵阁", "Vela 快应用、互联互通、导航帧与手表适配参考（一個小果冻 / 九磅九万便士）"},
+            {"Google Material Symbols", "https://github.com/google/material-design-icons"},
+            {"小米超级岛开发指南",
+                    "https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2140"},
+            {"小米焦点通知接入指南",
+                    "https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2131"},
+            {"小米 Vela 快应用文档", "https://iot.mi.com/vela/quickapp/zh/"}
+    };
 
     private GestureDetector navGesture;
     private float heroHeight = 1f;
+
+    private long apkDownloadId = -1L;
+    private Uri pendingApkUri;
+    private boolean awaitingInstallPermission;
+    private BroadcastReceiver apkDownloadReceiver;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,7 +97,7 @@ public class AboutActivity extends Activity {
         setStatusBarImmersive();
         setContentView(R.layout.activity_about);
         GlassFx.applyPage(this);
-        // 从主页 / 设置页切换进来时，仅内容区从右侧滑入（底部导航固定不动）
+
         if (MainActivity.sSlideDir == 1) {
             MainActivity.sSlideDir = 0;
             MainActivity.slideContent(findViewById(R.id.aboutScroll), 1);
@@ -62,36 +106,64 @@ public class AboutActivity extends Activity {
         bindHero();
         bindUpdateCard();
         bindContactCard();
+        bindDeveloperCard();
         bindCreditsCard();
         setupBottomNav();
+        registerApkDownloadReceiver();
+        prefetchChangelogAfterUpgrade();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        GlassFx.applyPage(this); // 恢复前台时重套毛玻璃质感
+        GlassFx.applyPage(this);
+        if (awaitingInstallPermission && pendingApkUri != null && canInstallApk()) {
+            awaitingInstallPermission = false;
+            installPendingApk();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (apkDownloadReceiver != null) {
+            try {
+                unregisterReceiver(apkDownloadReceiver);
+            } catch (Throwable ignored) {
+            }
+            apkDownloadReceiver = null;
+        }
+        super.onDestroy();
     }
 
     // ────────────────────────── 主视觉 ──────────────────────────
 
     private void bindHero() {
-        final ImageView logo = findViewById(R.id.aboutLogo);
-        try {
-            // 图标按圆角底板裁切（与参考页的 squircle 图标同视觉）
-            if (logo != null) logo.setClipToOutline(true);
-        } catch (Throwable ignored) {
+        ImageView logo = findViewById(R.id.aboutLogo);
+        if (logo != null) {
+            logo.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
+            logo.setClipToOutline(true);
+        }
+        ImageView avatar = findViewById(R.id.imgDeveloperAvatar);
+        if (avatar != null) {
+            avatar.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
+            });
+            avatar.setClipToOutline(true);
         }
 
         TextView ver = findViewById(R.id.aboutVerName);
         if (ver != null) {
-            ver.setText("v" + versionName());
-            // 点版本号直接看更新日志（参考页同样是「版本 → 日志」一步可达）
+            ver.setText("v" + versionName()
+                    + " · 构建 " + BuildConfig.VERSION_CODE
+                    + " · " + BuildConfig.BUILD_TIME);
             ver.setOnClickListener(v -> showChangelog());
         }
         TextView changeVer = findViewById(R.id.tvChangelogVer);
-        if (changeVer != null) changeVer.setText("v" + versionName());
+        if (changeVer != null) changeVer.setText("GitHub");
 
-        final TextView title = findViewById(R.id.tvAboutTitle);
         final View hero = findViewById(R.id.aboutHero);
         final TextView name = findViewById(R.id.aboutName);
         final View logoBox = findViewById(R.id.aboutLogoBox);
@@ -101,7 +173,6 @@ public class AboutActivity extends Activity {
                 try {
                     if (heroHeight <= 1f && hero != null) heroHeight = Math.max(1, hero.getHeight());
                     float p = Math.min(1f, scrollY / heroHeight);
-                    // 版本号先消失，其次应用名，最后图标；标题在后半程淡入
                     float verP = clamp(p / 0.18f);
                     float nameP = clamp((p - 0.05f) / 0.28f);
                     float logoP = clamp((p - 0.08f) / 0.34f);
@@ -116,7 +187,6 @@ public class AboutActivity extends Activity {
                         logoBox.setScaleX(1f - logoP * 0.08f);
                         logoBox.setScaleY(1f - logoP * 0.08f);
                     }
-                    if (title != null) title.setAlpha(clamp((p - 0.55f) / 0.35f));
                 } catch (Throwable t) {
                     AppLog.e("aboutHero scroll: " + t);
                 }
@@ -133,116 +203,681 @@ public class AboutActivity extends Activity {
     private void bindUpdateCard() {
         TextView state = findViewById(R.id.tvUpdateState);
         if (state != null) {
-            state.setText("v" + versionName() + (UPDATE_API.isEmpty() ? " · 本地构建版" : " · 已连接到更新源"));
+            state.setText("v" + versionName() + " · 点击检查更新");
         }
-        Button check = findViewById(R.id.btnCheckUpdate);
-        if (check != null) check.setOnClickListener(v -> checkUpdate());
+        View check = findViewById(R.id.btnCheckUpdate);
+        if (check != null) {
+            check.setOnClickListener(v -> checkForUpdate());
+        }
         View rowLog = findViewById(R.id.rowChangelog);
-        if (rowLog != null) rowLog.setOnClickListener(v -> showChangelog());
+        if (rowLog != null) {
+            rowLog.setOnClickListener(v -> {
+                try {
+                    showChangelog();
+                } catch (Throwable t) {
+                    AppLog.e("openChangelogDialog: " + t);
+                    Toast.makeText(this, "更新日志打开失败：" + t.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        }
     }
 
-    private void checkUpdate() {
-        final Button btn = findViewById(R.id.btnCheckUpdate);
+    // ────────────────────────── GitHub Release 更新 ──────────────────────────
+
+    private void checkForUpdate() {
         final TextView state = findViewById(R.id.tvUpdateState);
-        if (UPDATE_API.isEmpty()) {
-            if (state != null) state.setText("v" + versionName() + " · 已是最新版本");
-            Toast.makeText(this, "已是最新版本（v" + versionName() + "）", Toast.LENGTH_SHORT).show();
+        if (state != null) state.setText("正在检查 GitHub Release…");
+        Toast.makeText(this, "正在检查更新", Toast.LENGTH_SHORT).show();
+
+        new Thread(() -> {
+            String resultVersion = null;
+            String notes = null;
+            String apkUrl = null;
+            String error = null;
+            boolean newer = false;
+            try {
+                HttpURLConnection conn = (HttpURLConnection) new URL(LATEST_RELEASE_URL)
+                        .openConnection();
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(12000);
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                conn.setRequestProperty("User-Agent", "HyperTransitIsland-Android");
+
+                int code = conn.getResponseCode();
+                InputStream is = code >= 200 && code < 300
+                        ? conn.getInputStream() : conn.getErrorStream();
+                StringBuilder sb = new StringBuilder();
+                if (is != null) {
+                    BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(is, "UTF-8"));
+                    String line;
+                    while ((line = reader.readLine()) != null) sb.append(line);
+                    reader.close();
+                }
+                conn.disconnect();
+
+                if (code < 200 || code >= 300) {
+                    throw new IllegalStateException("GitHub HTTP " + code);
+                }
+
+                org.json.JSONObject release = new org.json.JSONObject(sb.toString());
+                String tag = release.optString("tag_name", "");
+                resultVersion = tag.replaceFirst("^[vV]", "").trim();
+                notes = release.optString("body", "");
+                apkUrl = findApkAssetUrl(release.optJSONArray("assets"));
+                newer = compareVersion(resultVersion, versionName()) > 0;
+            } catch (Throwable t) {
+                error = t.getMessage() == null ? t.toString() : t.getMessage();
+                AppLog.e("checkForUpdate: " + t);
+            }
+
+            final String remoteVersion = resultVersion;
+            final String releaseNotes = notes;
+            final String downloadUrl = apkUrl;
+            final String err = error;
+            final boolean hasUpdate = newer;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (err != null) {
+                    if (state != null) {
+                        state.setText("v" + versionName() + " · 检查失败，点击重试");
+                    }
+                    Toast.makeText(this, "检查更新失败：" + err, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (hasUpdate && downloadUrl != null) {
+                    if (state != null) {
+                        state.setText("发现新版本 v" + remoteVersion);
+                    }
+                    showUpdateDialog(remoteVersion, releaseNotes, downloadUrl);
+                } else if (hasUpdate) {
+                    if (state != null) {
+                        state.setText("v" + versionName() + " · 未找到 APK 资产");
+                    }
+                    Toast.makeText(this,
+                            "发现 v" + remoteVersion + "，但 Release 中没有 APK",
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    if (state != null) {
+                        state.setText("v" + versionName() + " · 已是最新版本");
+                    }
+                    Toast.makeText(this,
+                            "已是最新版本（v" + versionName() + "）",
+                            Toast.LENGTH_SHORT).show();
+                }
+            });
+        }, "hti-check-update").start();
+    }
+
+    private String findApkAssetUrl(org.json.JSONArray assets) {
+        if (assets == null) return null;
+        String fallback = null;
+        for (int i = 0; i < assets.length(); i++) {
+            org.json.JSONObject asset = assets.optJSONObject(i);
+            if (asset == null) continue;
+            String name = asset.optString("name", "");
+            String url = asset.optString("browser_download_url", "");
+            if (url.isEmpty() || !name.toLowerCase().endsWith(".apk")) continue;
+            if (name.toLowerCase().contains("transitisland")) return url;
+            if (fallback == null) fallback = url;
+        }
+        return fallback;
+    }
+
+    private void showUpdateDialog(String remoteVersion, String notes, String apkUrl) {
+        String body = notes == null || notes.trim().isEmpty()
+                ? "发现新版本 v" + remoteVersion + "。\n\n点击下方按钮从 GitHub 下载并安装。"
+                : notes.trim();
+        body = body.replaceAll("(?m)^#{1,6}\\s*", "")
+                .replace("**", "")
+                .replace("`", "");
+
+        Dialog dialog = showDialog("发现新版本 v" + remoteVersion, body, true);
+        TextView primary = dialog.findViewById(R.id.btnDialogPrimary);
+        TextView secondary = dialog.findViewById(R.id.btnDialogSecondary);
+        if (primary != null) {
+            primary.setText("下载并安装");
+            primary.setOnClickListener(v -> {
+                dialog.dismiss();
+                startApkDownload(remoteVersion, apkUrl);
+            });
+        }
+        if (secondary != null) {
+            secondary.setText("稍后");
+            secondary.setOnClickListener(v -> dialog.dismiss());
+        }
+    }
+
+    private int compareVersion(String remote, String current) {
+        int[] a = parseVersionParts(remote);
+        int[] b = parseVersionParts(current);
+        int n = Math.max(a.length, b.length);
+        for (int i = 0; i < n; i++) {
+            int x = i < a.length ? a[i] : 0;
+            int y = i < b.length ? b[i] : 0;
+            if (x != y) return Integer.compare(x, y);
+        }
+        return 0;
+    }
+
+    private int[] parseVersionParts(String version) {
+        if (version == null) return new int[]{0};
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+")
+                .matcher(version);
+        java.util.List<Integer> parts = new java.util.ArrayList<>();
+        while (m.find()) {
+            try {
+                parts.add(Integer.parseInt(m.group()));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (parts.isEmpty()) return new int[]{0};
+        int[] out = new int[parts.size()];
+        for (int i = 0; i < out.length; i++) out[i] = parts.get(i);
+        return out;
+    }
+
+    private void registerApkDownloadReceiver() {
+        apkDownloadReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent == null
+                        || !DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) {
+                    return;
+                }
+                long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                if (id != apkDownloadId) return;
+
+                DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                if (dm == null) return;
+                DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
+                try (Cursor cursor = dm.query(query)) {
+                    if (cursor == null || !cursor.moveToFirst()) return;
+                    int status = cursor.getInt(
+                            cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        pendingApkUri = dm.getUriForDownloadedFile(id);
+                        if (pendingApkUri == null) {
+                            int uriCol = cursor.getColumnIndex(
+                                    DownloadManager.COLUMN_LOCAL_URI);
+                            if (uriCol >= 0) {
+                                String localUri = cursor.getString(uriCol);
+                                if (localUri != null && localUri.startsWith("content://")) {
+                                    pendingApkUri = Uri.parse(localUri);
+                                }
+                            }
+                        }
+                        if (pendingApkUri != null) {
+                            Toast.makeText(AboutActivity.this,
+                                    "下载完成，正在拉起安装器", Toast.LENGTH_SHORT).show();
+                            installPendingApk();
+                        } else {
+                            Toast.makeText(AboutActivity.this,
+                                    "下载完成，但未找到安装包 URI", Toast.LENGTH_LONG).show();
+                        }
+                    } else if (status == DownloadManager.STATUS_FAILED) {
+                        int reason = cursor.getInt(
+                                cursor.getColumnIndexOrThrow(
+                                        DownloadManager.COLUMN_REASON));
+                        Toast.makeText(AboutActivity.this,
+                                "下载失败（" + reason + "），请稍后重试",
+                                Toast.LENGTH_LONG).show();
+                    }
+                } catch (Throwable t) {
+                    AppLog.e("apkDownloadComplete: " + t);
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(apkDownloadReceiver, filter, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(apkDownloadReceiver, filter);
+        }
+    }
+
+    private void startApkDownload(String version, String url) {
+        try {
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm == null) {
+                Toast.makeText(this, "系统下载服务不可用", Toast.LENGTH_LONG).show();
+                return;
+            }
+            pendingApkUri = null;
+            awaitingInstallPermission = false;
+            String fileName = "transitisland-" + version + "-update.apk";
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+            request.setMimeType("application/vnd.android.package-archive");
+            request.setTitle("HyperTransitIsland v" + version);
+            request.setDescription("正在下载更新包…");
+            request.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(true);
+            request.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS, fileName);
+            apkDownloadId = dm.enqueue(request);
+
+            TextView state = findViewById(R.id.tvUpdateState);
+            if (state != null) state.setText("v" + versionName() + " · 正在下载 v" + version);
+            Toast.makeText(this, "已开始下载，可在通知栏查看进度", Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            AppLog.e("startApkDownload: " + t);
+            Toast.makeText(this, "创建下载任务失败：" + t.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean canInstallApk() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return true;
+        return getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void installPendingApk() {
+        if (pendingApkUri == null) return;
+        if (!canInstallApk()) {
+            awaitingInstallPermission = true;
+            Toast.makeText(this, "请先允许安装未知应用，返回后将继续安装",
+                    Toast.LENGTH_LONG).show();
+            try {
+                Intent settings = new Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(settings);
+            } catch (Throwable t) {
+                AppLog.e("openInstallPermissionSettings: " + t);
+            }
             return;
         }
-        if (btn != null) btn.setEnabled(false);
-        if (state != null) state.setText("正在检查更新…");
-        new Thread(() -> {
-            String result = null;
-            try {
-                HttpURLConnection c = (HttpURLConnection) new URL(UPDATE_API).openConnection();
-                c.setConnectTimeout(6000);
-                c.setReadTimeout(6000);
-                c.setRequestProperty("Accept", "application/json");
-                if (c.getResponseCode() == 200) {
-                    StringBuilder sb = new StringBuilder();
-                    BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
-                    String line;
-                    while ((line = r.readLine()) != null) sb.append(line);
-                    r.close();
-                    result = sb.toString();
-                }
-                c.disconnect();
-            } catch (Throwable t) {
-                AppLog.e("checkUpdate: " + t);
-            }
-            final String json = result;
-            runOnUiThread(() -> {
-                if (btn != null) btn.setEnabled(true);
-                String latest = json == null ? null : JsonField.str(json, "versionName");
-                String url = json == null ? null : JsonField.str(json, "url");
-                String notes = json == null ? null : JsonField.str(json, "notes");
-                if (latest == null || latest.isEmpty()) {
-                    if (state != null) state.setText("v" + versionName() + " · 检查失败，请稍后重试");
-                    Toast.makeText(this, "检查更新失败，请稍后重试", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if (latest.equals(versionName())) {
-                    if (state != null) state.setText("v" + versionName() + " · 已是最新版本");
-                    Toast.makeText(this, "已是最新版本", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if (state != null) state.setText("发现新版本 v" + latest);
-                showUpdateDialog(latest, notes, url);
-            });
-        }, "about-update-check").start();
-    }
 
-    private void showUpdateDialog(String latest, String notes, final String url) {
         try {
-            new AlertDialog.Builder(this)
-                    .setTitle("发现新版本 v" + latest)
-                    .setMessage(notes == null || notes.isEmpty()
-                            ? "当前版本 v" + versionName() + "，可前往下载新版本。"
-                            : notes)
-                    .setPositiveButton("前往下载", (d, w) -> {
-                        if (url == null || url.isEmpty()) {
-                            Toast.makeText(this, "更新地址缺失，请稍后再试", Toast.LENGTH_SHORT).show();
-                            return;
-                        }
-                        try {
-                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                        } catch (Throwable t) {
-                            Toast.makeText(this, "无法打开下载页：" + url, Toast.LENGTH_LONG).show();
-                        }
-                    })
-                    .setNegativeButton("稍后", null)
-                    .show();
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(pendingApkUri,
+                    "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(install);
         } catch (Throwable t) {
-            AppLog.e("showUpdateDialog: " + t);
+            AppLog.e("installPendingApk: " + t);
+            Toast.makeText(this, "无法拉起安装器：" + t.getMessage(),
+                    Toast.LENGTH_LONG).show();
         }
     }
 
-    /** 更新日志：本地维护，发版时在数组最前面追加一条 */
+    private interface ChangelogCallback {
+        void onResult(String body, String error);
+    }
+
+    private void prefetchChangelogAfterUpgrade() {
+        if (ChangelogCache.hasCurrent(this)) return;
+        // 仅缓存 GitHub 上匹配当前版本的日志；内置 assets 只作为断网兜底，
+        // 不写入“当前版本已联网获取”标记，避免后续不再拉取 GitHub。
+        fetchChangelog((body, error) -> saveCurrentChangelogIfMatched(body));
+    }
+
+    private boolean saveCurrentChangelogIfMatched(String body) {
+        if (body == null || body.trim().isEmpty()) return false;
+        // CDN 可能短暂仍返回上一版日志；不能把旧内容缓存到新版本键下，否则会停止自动刷新。
+        if (!body.contains("v" + versionName())) return false;
+        ChangelogCache.saveCurrent(this, body);
+        return true;
+    }
+
     private void showChangelog() {
-        String text = "v1.7.1\n"
-                + "· 底部导航新增「关于」，主页 / 设置 / 关于三页可点击或左右滑动切换\n"
-                + "· 设置页底部的关于卡片独立成页，版式参考 HyperMusicCover 关于页\n"
-                + "· 新增检查更新、更新日志、QQ 群与开源依赖入口\n\n"
-                + "v1.7.0\n"
-                + "· 移除主页两个临时测试卡片（高铁卡片测试 / 换乘回放测试）及相关测试代码\n"
-                + "· 高铁同步恢复纯真实链路，测试覆盖帧不再压制真实数据\n\n"
-                + "v1.6.73\n"
-                + "· 修复百度地图发起行程后岛几秒自动消失（候车帧剩余站数按站序兜底）\n"
-                + "· 联动静默看门狗按状态分级，站台静止不再误收岛\n\n"
-                + "v1.6.71\n"
-                + "· 「结束行程」联动地图 App，点击后地图内导航同步结束";
+        final Dialog dialog = showDialog("更新日志", null, false);
+        final TextView message = dialog.findViewById(R.id.dialogMessage);
+        final LinearLayout content = dialog.findViewById(R.id.dialogLinks);
+        final TextView primary = dialog.findViewById(R.id.btnDialogPrimary);
+        final TextView secondary = dialog.findViewById(R.id.btnDialogSecondary);
+        primary.setText("关闭");
+        primary.setOnClickListener(v -> dialog.dismiss());
+        secondary.setVisibility(View.GONE);
+
+        String cached = ChangelogCache.current(this);
+        if (cached != null && !cached.trim().isEmpty()) {
+            showChangelogContent(dialog, message, content, primary, secondary, cached);
+            return;
+        }
+
+        String bundled = bundledChangelog();
+        String stale = ChangelogCache.lastRaw(this);
+        if (bundled != null && !bundled.trim().isEmpty()) {
+            showChangelogContent(dialog, message, content, primary, secondary, bundled);
+        } else if (stale != null && !stale.trim().isEmpty()) {
+            showChangelogContent(dialog, message, content, primary, secondary, stale);
+        } else {
+            showChangelogLoading(message, content, primary, secondary);
+        }
+
+        fetchChangelog((body, error) -> {
+            if (isFinishing() || !dialog.isShowing()) return;
+            boolean remoteMatched = saveCurrentChangelogIfMatched(body);
+            String effective = remoteMatched ? body : preferCurrentChangelog(body, bundled);
+            if (effective != null && !effective.trim().isEmpty()) {
+                showChangelogContent(dialog, message, content, primary, secondary, effective);
+            } else if (bundled == null && ChangelogCache.current(this) == null
+                    && ChangelogCache.lastRaw(this) == null) {
+                showChangelogError(dialog, message, content, primary, secondary, error);
+            }
+        });
+    }
+
+    private void showChangelogLoading(TextView message, LinearLayout content,
+                                      TextView primary, TextView secondary) {
+        content.setVisibility(View.GONE);
+        content.removeAllViews();
+        message.setVisibility(View.VISIBLE);
+        message.setText("正在获取更新日志…");
+        primary.setEnabled(false);
+        primary.setAlpha(0.58f);
+        secondary.setVisibility(View.GONE);
+    }
+
+    private void showChangelogContent(Dialog dialog, TextView message, LinearLayout content,
+                                      TextView primary, TextView secondary, String raw) {
+        message.setVisibility(View.GONE);
+        message.setText("");
+        content.setVisibility(View.VISIBLE);
+        renderChangelog(content, raw);
+        primary.setEnabled(true);
+        primary.setAlpha(1f);
+        primary.setText("关闭");
+        primary.setOnClickListener(v -> dialog.dismiss());
+        secondary.setVisibility(View.GONE);
+    }
+
+    private void showChangelogError(Dialog dialog, TextView message, LinearLayout content,
+                                    TextView primary, TextView secondary, String error) {
+        content.setVisibility(View.GONE);
+        content.removeAllViews();
+        message.setVisibility(View.VISIBLE);
+        message.setText("更新日志获取失败，请检查网络后重试。\n"
+                + (error == null ? "" : error));
+        primary.setEnabled(true);
+        primary.setAlpha(1f);
+        primary.setText("重试");
+        primary.setOnClickListener(v -> {
+            showChangelogLoading(message, content, primary, secondary);
+            String bundled = bundledChangelog();
+            fetchChangelog((body, err) -> {
+                if (isFinishing() || !dialog.isShowing()) return;
+                boolean remoteMatched = saveCurrentChangelogIfMatched(body);
+                String effective = remoteMatched ? body : preferCurrentChangelog(body, bundled);
+                if (effective != null && !effective.trim().isEmpty()) {
+                    showChangelogContent(dialog, message, content, primary, secondary, effective);
+                } else {
+                    showChangelogError(dialog, message, content, primary, secondary, err);
+                }
+            });
+        });
+        secondary.setText("关闭");
+        secondary.setVisibility(View.VISIBLE);
+        secondary.setOnClickListener(v -> dialog.dismiss());
+    }
+
+    /**
+     * 远程日志已包含当前版本时优先使用远程内容；否则使用随包日志，
+     * 避免 CDN/GitHub 尚未同步时把旧版本日志当成最新结果展示和缓存。
+     */
+    private String preferCurrentChangelog(String remote, String bundled) {
+        if (remote != null && !remote.trim().isEmpty()
+                && remote.contains("v" + versionName())) {
+            return remote;
+        }
+        if (bundled != null && !bundled.trim().isEmpty()) return bundled;
+        return remote;
+    }
+
+    private String bundledChangelog() {
+        InputStream input = null;
         try {
-            new AlertDialog.Builder(this)
-                    .setTitle("更新日志")
-                    .setMessage(text)
-                    .setPositiveButton("知道了", null)
-                    .show();
+            input = getAssets().open("CHANGELOG.md");
+            BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            reader.close();
+            return sb.toString();
         } catch (Throwable t) {
-            AppLog.e("showChangelog: " + t);
+            AppLog.e("bundledChangelog: " + t);
+            return null;
+        } finally {
+            if (input != null) {
+                try {
+                    input.close();
+                } catch (Throwable ignored) {
+                }
+            }
         }
     }
 
-    // ────────────────────────── 联系与反馈 ──────────────────────────
+    private void fetchChangelog(final ChangelogCallback callback) {
+        new Thread(() -> {
+            String body = null;
+            StringBuilder errors = new StringBuilder();
+            for (String url : CHANGELOG_URLS) {
+                HttpURLConnection c = null;
+                try {
+                    String requestUrl = url;
+                    if (requestUrl.contains("cdn.jsdelivr.net")
+                            || requestUrl.contains("fastly.jsdelivr.net")) {
+                        requestUrl += (requestUrl.contains("?") ? "&" : "?")
+                                + "v=" + BuildConfig.VERSION_CODE
+                                + "&t=" + System.currentTimeMillis();
+                    }
+                    c = (HttpURLConnection) new URL(requestUrl).openConnection();
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(6000);
+                    c.setRequestProperty("Accept", "text/plain, application/json");
+                    c.setRequestProperty("Cache-Control", "no-cache");
+                    int code = c.getResponseCode();
+                    if (code != 200) {
+                        errors.append(url).append(" → HTTP ").append(code).append('\n');
+                        continue;
+                    }
+                    BufferedReader r = new BufferedReader(
+                            new InputStreamReader(c.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = r.readLine()) != null) sb.append(line).append('\n');
+                    r.close();
+                    String raw = sb.toString();
+                    if (url.contains("api.github.com")) raw = decodeGitHubContents(raw);
+                    if (raw != null && !raw.trim().isEmpty()) {
+                        body = raw;
+                        break;
+                    }
+                } catch (Throwable t) {
+                    errors.append(url).append(" → ").append(t.getMessage()).append('\n');
+                    AppLog.e("loadChangelog[" + url + "]: " + t);
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+            }
+
+            final String result = body;
+            final String err = errors.toString();
+            runOnUiThread(() -> {
+                if (callback != null) callback.onResult(result, err);
+            });
+        }, "about-changelog").start();
+    }
+
+    /** GitHub Contents API 返回 base64 文件内容，解码为 Markdown 原文。 */
+    private String decodeGitHubContents(String json) {
+        try {
+            org.json.JSONObject object = new org.json.JSONObject(json);
+            String content = object.optString("content", "").replaceAll("\\s", "");
+            byte[] bytes = android.util.Base64.decode(content, android.util.Base64.DEFAULT);
+            return new String(bytes, "UTF-8");
+        } catch (Throwable t) {
+            AppLog.e("decodeGitHubContents: " + t);
+            return null;
+        }
+    }
+
+    /** 将更新日志渲染成版本标题 + 圆角条目卡片，避免大段纯文本拥挤。 */
+    private void renderChangelog(LinearLayout container, String raw) {
+        container.removeAllViews();
+        String[] lines = raw.replace("\r\n", "\n").split("\n");
+        boolean firstH1Skipped = false;
+        boolean firstVersionAdded = false;
+
+        for (String original : lines) {
+            String line = original.trim();
+            if (line.isEmpty()) continue;
+
+            if (line.startsWith("# ")) {
+                if (!firstH1Skipped) {
+                    firstH1Skipped = true;
+                    continue;
+                }
+                line = line.substring(2).trim();
+            }
+
+            if (line.startsWith("## ") || line.startsWith("### ")) {
+                int prefix = line.startsWith("## ") ? 3 : 4;
+                String title = stripInlineMarkdown(line.substring(prefix).trim());
+                container.addView(createChangelogVersion(title, firstVersionAdded));
+                firstVersionAdded = true;
+            } else if (line.startsWith("- ") || line.startsWith("* ")) {
+                String item = stripInlineMarkdown(line.substring(2).trim());
+                container.addView(createChangelogBullet(item));
+            } else {
+                container.addView(createChangelogParagraph(stripInlineMarkdown(line)));
+            }
+        }
+    }
+
+    private View createChangelogVersion(String title, boolean hasPrevious) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(hasPrevious ? 15 : 2);
+        lp.bottomMargin = dp(9);
+        row.setLayoutParams(lp);
+
+        View bar = new View(this);
+        bar.setBackgroundResource(R.drawable.bg_dialog_accent_bar);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(dp(4), dp(18));
+        bar.setLayoutParams(barLp);
+        row.addView(bar);
+
+        TextView tv = new TextView(this);
+        tv.setText(title);
+        tv.setTextColor(getColor(R.color.text_primary));
+        tv.setTextSize(15.5f);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        textLp.leftMargin = dp(8);
+        tv.setLayoutParams(textLp);
+        row.addView(tv);
+        return row;
+    }
+
+    private View createChangelogBullet(String text) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setBackgroundResource(R.drawable.bg_dialog_item);
+        int padH = dp(12);
+        int padV = dp(11);
+        card.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        card.setLayoutParams(lp);
+
+        TextView dot = new TextView(this);
+        dot.setText("•");
+        dot.setTextColor(getColor(R.color.brand_blue));
+        dot.setTextSize(15f);
+        dot.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(14),
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        dot.setLayoutParams(dotLp);
+        card.addView(dot);
+
+        TextView body = new TextView(this);
+        body.setText(text);
+        body.setTextColor(getColor(R.color.text_secondary));
+        body.setTextSize(13f);
+        body.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        body.setLayoutParams(bodyLp);
+        card.addView(body);
+        return card;
+    }
+
+    private View createChangelogParagraph(String text) {
+        TextView body = new TextView(this);
+        body.setText(text);
+        body.setTextColor(getColor(R.color.text_secondary));
+        body.setTextSize(13f);
+        body.setLineSpacing(dp(3), 1f);
+        body.setBackgroundResource(R.drawable.bg_dialog_item);
+        int padH = dp(12);
+        int padV = dp(11);
+        body.setPadding(padH, padV, padH, padV);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        body.setLayoutParams(lp);
+        return body;
+    }
+
+    private static String stripInlineMarkdown(String s) {
+        return s.replace("**", "").replace("`", "");
+    }
+
+    // ────────────────────────── 开发者 / 联系 ──────────────────────────
+
+    private void bindDeveloperCard() {
+        View github = findViewById(R.id.rowGithubProfile);
+        if (github != null) github.setOnClickListener(v -> openUrl(PROFILE_URL));
+        View coolapk = findViewById(R.id.rowCoolapk);
+        if (coolapk != null) coolapk.setOnClickListener(v -> openUrl(COOLAPK_URL));
+        View reward = findViewById(R.id.rowReward);
+        if (reward != null) reward.setOnClickListener(v -> showRewardDialog());
+    }
+
+    private void showRewardDialog() {
+        Dialog dialog = showDialog("赞赏与支持", null, false);
+        TextView message = dialog.findViewById(R.id.dialogMessage);
+        ImageView qr = dialog.findViewById(R.id.dialogImage);
+        TextView primary = dialog.findViewById(R.id.btnDialogPrimary);
+        TextView secondary = dialog.findViewById(R.id.btnDialogSecondary);
+
+        message.setVisibility(View.VISIBLE);
+        message.setText("感谢您的支持！祝您生活愉快。\n赞赏收入都会用于继续完成后面的更新维护与开发。");
+        secondary.setVisibility(View.GONE);
+        primary.setText("关闭");
+        primary.setOnClickListener(v -> dialog.dismiss());
+
+        if (qr != null) {
+            qr.setVisibility(View.VISIBLE);
+            qr.setImageResource(R.drawable.reward_qr);
+            qr.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(16));
+                }
+            });
+            qr.setClipToOutline(true);
+        }
+    }
 
     private void bindContactCard() {
         View rowQq = findViewById(R.id.rowQqGroup);
@@ -259,7 +894,7 @@ public class AboutActivity extends Activity {
             rowLog.setOnClickListener(v -> {
                 try {
                     startActivity(new Intent(this, LogActivity.class));
-                    overridePendingTransition(0, 0);
+                    overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
                 } catch (Throwable t) {
                     Toast.makeText(this, "无法打开日志页", Toast.LENGTH_SHORT).show();
                 }
@@ -267,7 +902,6 @@ public class AboutActivity extends Activity {
         }
     }
 
-    /** 拉起 QQ 加群卡片；QQ 未安装或协议不认时退化为复制群号 */
     private void openQqGroup() {
         try {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(
@@ -295,29 +929,121 @@ public class AboutActivity extends Activity {
 
     private void bindCreditsCard() {
         View repo = findViewById(R.id.rowRepo);
-        if (repo != null) {
-            repo.setOnClickListener(v -> Toast.makeText(this,
-                    "仓库尚未公开，公开后会在这里直接跳转", Toast.LENGTH_SHORT).show());
-        }
+        if (repo != null) repo.setOnClickListener(v -> openUrl(REPO_URL));
         View credits = findViewById(R.id.rowCredits);
-        if (credits != null) credits.setOnClickListener(v -> showCredits());
+        if (credits != null) {
+            credits.setOnClickListener(v -> {
+                try {
+                    showCredits();
+                } catch (Throwable t) {
+                    AppLog.e("openCreditsDialog: " + t);
+                    Toast.makeText(this, "致谢列表打开失败：" + t.getMessage(),
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        }
     }
 
     private void showCredits() {
-        String text = "libxposed API\n本模块的 Xposed 注入接口（io.github.libxposed.api）。\n\n"
-                + "LSposed\n模块作用域管理与注入框架。\n\n"
-                + "高德地图 / 百度地图\n公交地铁行程数据来源，行程展示与结束联动均基于其公开界面结构。\n\n"
-                + "小米澎湃OS 超级岛 / 焦点通知\n岛与通知卡片外观、模板字段参照官方模板库实现。\n\n"
-                + "HyperMusicCover\n关于页版式参考（顶部主视觉随滚动塌陷 + 卡片分组）。";
-        try {
-            new AlertDialog.Builder(this)
-                    .setTitle("开源依赖与致谢")
-                    .setMessage(text)
-                    .setPositiveButton("知道了", null)
-                    .show();
-        } catch (Throwable t) {
-            AppLog.e("showCredits: " + t);
+        Dialog dialog = showDialog("开源依赖与致谢", null, false);
+        TextView message = dialog.findViewById(R.id.dialogMessage);
+        LinearLayout links = dialog.findViewById(R.id.dialogLinks);
+        TextView primary = dialog.findViewById(R.id.btnDialogPrimary);
+        TextView secondary = dialog.findViewById(R.id.btnDialogSecondary);
+
+        message.setVisibility(View.GONE);
+        links.setVisibility(View.VISIBLE);
+        links.removeAllViews();
+        secondary.setVisibility(View.GONE);
+        primary.setText("关闭");
+        primary.setOnClickListener(v -> dialog.dismiss());
+
+        for (int i = 0; i < CREDITS.length; i++) {
+            final String name = CREDITS[i][0];
+            final String url = CREDITS[i][1];
+
+            final boolean isLink = url != null && url.startsWith("http");
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setBackgroundResource(isLink
+                    ? R.drawable.bg_dialog_item_clickable
+                    : R.drawable.bg_dialog_item);
+            row.setPadding(dp(13), dp(12), dp(13), dp(12));
+            row.setClickable(isLink);
+            row.setFocusable(isLink);
+            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowLp.bottomMargin = dp(9);
+            row.setLayoutParams(rowLp);
+            if (isLink) row.setOnClickListener(v -> openUrl(url));
+
+            TextView tvName = new TextView(this);
+            tvName.setText(name);
+            tvName.setTextColor(getColor(R.color.text_primary));
+            tvName.setTextSize(14f);
+            tvName.setTypeface(Typeface.DEFAULT_BOLD);
+            row.addView(tvName);
+
+            TextView tvUrl = new TextView(this);
+            tvUrl.setText(url);
+            tvUrl.setTextColor(getColor(R.color.text_third));
+            tvUrl.setTextSize(11.5f);
+            tvUrl.setLineSpacing(dp(1), 1f);
+            LinearLayout.LayoutParams urlLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            urlLp.topMargin = dp(4);
+            tvUrl.setLayoutParams(urlLp);
+            row.addView(tvUrl);
+            links.addView(row);
         }
+    }
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private void openUrl(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Throwable t) {
+            copyToClipboard(url);
+            Toast.makeText(this, "无法打开浏览器，链接已复制", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // ────────────────────────── 圆角弹窗 ──────────────────────────
+
+    private Dialog showDialog(String title, String message, boolean hasSecondary) {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_about);
+        dialog.setCanceledOnTouchOutside(true);
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setDimAmount(0.42f);
+            window.setGravity(Gravity.CENTER);
+            int width = (int) (getResources().getDisplayMetrics().widthPixels * 0.88f);
+            window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        TextView tvTitle = dialog.findViewById(R.id.dialogTitle);
+        tvTitle.setText(title);
+        TextView tvMessage = dialog.findViewById(R.id.dialogMessage);
+        if (message != null) {
+            tvMessage.setVisibility(View.VISIBLE);
+            tvMessage.setText(message);
+            tvMessage.setMovementMethod(new android.text.method.ScrollingMovementMethod());
+        } else {
+            tvMessage.setVisibility(View.GONE);
+        }
+        TextView secondary = dialog.findViewById(R.id.btnDialogSecondary);
+        secondary.setVisibility(hasSecondary ? View.VISIBLE : View.GONE);
+        dialog.show();
+        return dialog;
     }
 
     // ────────────────────────── 导航 ──────────────────────────
@@ -328,7 +1054,7 @@ public class AboutActivity extends Activity {
         View about = findViewById(R.id.navAbout);
         if (home != null) home.setOnClickListener(v -> goHome());
         if (settings != null) settings.setOnClickListener(v -> openSettings());
-        if (about != null) about.setOnClickListener(v -> { /* 当前即关于页 */ });
+        if (about != null) about.setOnClickListener(v -> { });
         styleNav(2);
 
         final float threshold = 60f * getResources().getDisplayMetrics().density;
@@ -338,7 +1064,6 @@ public class AboutActivity extends Activity {
                 if (e1 == null || e2 == null) return false;
                 float dx = e2.getX() - e1.getX();
                 float dy = e2.getY() - e1.getY();
-                // 右滑 → 回到左边的设置页；关于页已在最右，左滑不做处理
                 if (Math.abs(dx) > threshold && Math.abs(dx) > Math.abs(dy) * 1.5f
                         && Math.abs(vx) > 600f && dx > 0) {
                     openSettings();
@@ -371,7 +1096,6 @@ public class AboutActivity extends Activity {
         try {
             MainActivity.sSlideDir = -1;
             Intent i = new Intent(this, SettingsActivity.class);
-            // 复用已在栈内的设置页，避免「主页→设置→关于→设置」留下重复实例
             i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(i);
             finish();
@@ -381,13 +1105,11 @@ public class AboutActivity extends Activity {
         }
     }
 
-    /** 返回键 → 回设置页（关于页是最右一页，返回即左移一页） */
     @Override
     public void onBackPressed() {
         openSettings();
     }
 
-    /** 底部导航选中态着色：page 0=主页 1=设置 2=关于 */
     private void styleNav(int page) {
         int active = getColor(R.color.nav_active);
         int inactive = getColor(R.color.nav_inactive);
@@ -413,7 +1135,7 @@ public class AboutActivity extends Activity {
     private void setStatusBarImmersive() {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 21) {
-                getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+                getWindow().setStatusBarColor(Color.TRANSPARENT);
                 int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
                 int mode = getResources().getConfiguration().uiMode
                         & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
@@ -436,38 +1158,15 @@ public class AboutActivity extends Activity {
         }
     }
 
-    /** 极简 JSON 取值（更新接口只返回一层字段，避免为它引入解析库） */
-    private static final class JsonField {
-        static String str(String json, String key) {
-            if (json == null) return null;
+    /** 解析主题中的 selectableItemBackground，避免把 attr id 当 drawable id。 */
+    private static final class TypedValueFix {
+        static void applySelectableBackground(View v) {
             try {
-                String k = "\"" + key + "\"";
-                int i = json.indexOf(k);
-                if (i < 0) return null;
-                int c = json.indexOf(':', i + k.length());
-                if (c < 0) return null;
-                int q1 = json.indexOf('"', c + 1);
-                if (q1 < 0) return null;
-                int q2 = q1 + 1;
-                StringBuilder sb = new StringBuilder();
-                boolean esc = false;
-                while (q2 < json.length()) {
-                    char ch = json.charAt(q2);
-                    if (esc) {
-                        sb.append(ch);
-                        esc = false;
-                    } else if (ch == '\\') {
-                        esc = true;
-                    } else if (ch == '"') {
-                        break;
-                    } else {
-                        sb.append(ch);
-                    }
-                    q2++;
-                }
-                return sb.toString();
-            } catch (Throwable t) {
-                return null;
+                android.util.TypedValue out = new android.util.TypedValue();
+                v.getContext().getTheme().resolveAttribute(
+                        android.R.attr.selectableItemBackground, out, true);
+                v.setBackgroundResource(out.resourceId);
+            } catch (Throwable ignored) {
             }
         }
     }
