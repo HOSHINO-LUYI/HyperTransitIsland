@@ -1128,7 +1128,7 @@
                     android:textColor="@color/text_third"
                     android:textSize="11.5sp" />
 
-                <!-- 线路选项：两条等高可选条目 -->
+                <!-- 线路选项：唯一内置测试线路（含步行/候车/上车/行程中/换乘/终到） -->
                 <RadioGroup
                     android:id="@+id/rgTestRoute"
                     android:layout_width="match_parent"
@@ -1145,20 +1145,7 @@
                         android:gravity="center_vertical"
                         android:paddingLeft="12dp"
                         android:paddingRight="12dp"
-                        android:text="观音桥 → 璧山　　3 → 1"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp" />
-
-                    <RadioButton
-                        android:id="@+id/rbTestRoute2"
-                        android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginTop="6dp"
-                        android:background="@drawable/panel_gray"
-                        android:gravity="center_vertical"
-                        android:paddingLeft="12dp"
-                        android:paddingRight="12dp"
-                        android:text="观音桥 → 国博中心　　3 → 6"
+                        android:text="重庆北站 → 四公里　　10 → 环线"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
                 </RadioGroup>
@@ -1189,7 +1176,7 @@
                         android:layout_weight="1"
                         android:background="@drawable/btn_gray"
                         android:minHeight="44dp"
-                        android:text="行进一站"
+                        android:text="下一步演示"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
                 </LinearLayout>
@@ -1281,7 +1268,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="间隔可填 1~120 秒；关闭自动演示后仍可手动点击「行进一站」"
+                    android:text="间隔可填 1~120 秒；关闭自动演示后仍可手动点击「下一步演示」"
                     android:textColor="@color/text_third"
                     android:textSize="11.5sp" />
             </LinearLayout>

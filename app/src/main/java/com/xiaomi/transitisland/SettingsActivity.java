@@ -290,13 +290,10 @@ public class SettingsActivity extends Activity {
         if (btnSrcSetBd != null) btnSrcSetBd.setOnClickListener(v -> switchSource(AppPrefs.SRC_AMAP));
         // v1.0：AK 输入卡片按当前数据源切换显示，不再两个常驻
         applyAkCardVisibility();
-        // v1.0：测试线路选择（两条可切换）
+        // v1.7.13：测试线路只保留一条「重庆北站 → 四公里」，无需选择
         final android.widget.RadioGroup rgTestRoute = findViewById(R.id.rgTestRoute);
         if (rgTestRoute != null) {
-            rgTestRoute.setOnCheckedChangeListener((g, checkedId) -> {
-                if (checkedId == R.id.rbTestRoute2) selTestRoute = 1;
-                else selTestRoute = 0;
-            });
+            rgTestRoute.setOnCheckedChangeListener((g, checkedId) -> selTestRoute = 0);
         }
         // v1.0：发送测试通知 → 重置选中线路并发送（全局 TripManager，主页行程卡同步）
         findViewById(R.id.btnTsend).setOnClickListener(v -> {

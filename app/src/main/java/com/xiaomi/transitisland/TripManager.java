@@ -38,6 +38,9 @@ public final class TripManager {
     private StationTracker tracker;
     private boolean locating = false;      // 真实定位模式
     private boolean timerMode = false;     // 计时降级模式
+    /** v1.7.13：测试线路完整状态脚本（步行/候车/上车/行程中/换乘/终到） */
+    private List<NavState> demoStates;
+    private int demoIdx = 0;
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable timerTick = new Runnable() {
         @Override public void run() {
@@ -122,6 +125,8 @@ public final class TripManager {
         state = rc.startState();
         locating = false;
         timerMode = false;
+        demoStates = null;
+        demoIdx = 0;
 
         IslandSender.send(ctx, state, route);
         handler.removeCallbacks(fallbackTick);
@@ -218,7 +223,9 @@ public final class TripManager {
         locating = false;
         timerMode = false;
         route = rc;
-        state = rc.startState();
+        demoStates = buildDemoStates(rc);
+        demoIdx = 0;
+        state = demoStates.get(0);
         IslandSender.current = state;
         IslandSender.send(appCtx, state, rc);
         if (listener != null) {
@@ -247,7 +254,7 @@ public final class TripManager {
         timerMode = false;
     }
 
-    /** v1.0：测试手动「行进一站」 */
+    /** v1.7.13：测试手动「下一步演示」 */
     public void advanceDemo() {
         if (state == null || route == null || state.ended) return;
         onArrivedAt(true);
@@ -256,6 +263,10 @@ public final class TripManager {
     /** 到站（真实定位或计时降级均汇聚于此） */
     private void onArrivedAt(boolean fromTimer) {
         if (state == null || route == null || state.ended) return;
+        if (demoStates != null) {
+            advanceDemoState();
+            return;
+        }
         boolean wasEnd = state.remainStations <= 0;
         route.advance(state);
         // 换乘站：重置自适应 ETA 基准（新线路节奏不同）
@@ -279,6 +290,212 @@ public final class TripManager {
         }
     }
 
+    /** v1.7.13：测试演示按状态脚本逐步推进（每按一次/每个定时步进一个状态） */
+    private void advanceDemoState() {
+        if (demoStates == null || demoStates.isEmpty()
+                || demoIdx >= demoStates.size() - 1) {
+            return;
+        }
+        demoIdx++;
+        state = demoStates.get(demoIdx);
+        IslandSender.current = state;
+        IslandSender.send(appCtx, state, route);
+        if (listener != null) {
+            try { listener.onArrived(state, route); } catch (Throwable ignored) {}
+        }
+        if (state.ended) {
+            stopDemoAuto();
+            if (listener != null) {
+                try { listener.onTripEnded(true); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
+    /**
+     * v1.7.13：为测试线路构造完整演示状态：
+     * 步行进站 → 候车 → 上车 → 行程中 → 到达换乘站 → 换乘 → 换乘步行
+     * → 换乘候车 → 换乘上车 → 行程中 → 终到。
+     */
+    private List<NavState> buildDemoStates(RouteConfig rc) {
+        List<NavState> out = new ArrayList<>();
+        if (rc == null || rc.stations == null || rc.stations.length == 0) return out;
+        int total = rc.stations.length;
+        int xAt = (rc.xferAt != null && rc.xferAt.length > 0) ? rc.xferAt[0] : -1;
+        int endRide = xAt >= 0 ? xAt : total - 1;
+
+        NavState start = rc.startState();
+        // 1. 步行进站
+        NavState walk = copyNav(start);
+        walk.lineName = "步行";
+        walk.milestone = "walk";
+        walk.boarding = true;
+        walk.curStation = rc.stations[0];
+        walk.walkTo = rc.stations[0];
+        walk.walkMeters = 320;
+        walk.walkSeconds = 240;
+        walk.walkPort = "4号口";
+        walk.xferText = "步行至 " + rc.stations[0];
+        out.add(walk);
+
+        // 2. 候车
+        NavState wait = copyNav(start);
+        wait.milestone = "wait";
+        wait.boarding = true;
+        wait.next = "3分钟";
+        wait.next2 = "8分钟";
+        out.add(wait);
+
+        // 3. 上车（刚上车，下一站预告）
+        NavState board = copyNav(start);
+        board.milestone = "next";
+        board.boarding = false;
+        out.add(board);
+
+        // 4. 行程中（首段逐站推进）
+        NavState cur = copyNav(start);
+        for (int idx = 1; idx < endRide; idx++) {
+            rc.advance(cur);
+            NavState frame = copyNav(cur);
+            frame.boarding = false;
+            frame.milestone = (idx == endRide - 1) ? "next" : "cur";
+            out.add(frame);
+        }
+
+        if (xAt >= 0) {
+            while (cur.curIndex < xAt) rc.advance(cur);
+            String xLine = rc.xferLineAt(xAt);
+            String xDir = (rc.xferDir != null && rc.xferDir.length > 0) ? rc.xferDir[0] : "";
+
+            // 5. 到达换乘站（当前段到站，不是终到）
+            NavState arr = copyNav(cur);
+            arr.milestone = "arrive";
+            arr.segmentArrived = true;
+            arr.nextLine = xLine == null ? "" : xLine;
+            arr.xferText = "到达 " + rc.stations[xAt] + "，准备换乘 "
+                    + (xLine == null ? "" : xLine);
+            out.add(arr);
+
+            // 6. 换乘 hold
+            NavState xfer = copyNav(arr);
+            xfer.milestone = "transfer";
+            xfer.xferText = "正在换乘 " + (xLine == null ? "" : xLine);
+            out.add(xfer);
+
+            // 7. 换乘步行
+            NavState xwalk = copyNav(arr);
+            xwalk.lineName = "步行";
+            xwalk.milestone = "walk";
+            xwalk.boarding = true;
+            xwalk.curStation = rc.stations[xAt];
+            xwalk.walkTo = rc.stations[xAt] + "站";
+            xwalk.walkMeters = 160;
+            xwalk.walkSeconds = 120;
+            xwalk.walkPort = "";
+            xwalk.xferText = "步行至 " + (xLine == null ? "换乘站" : xLine) + " 候车";
+            out.add(xwalk);
+
+            // 8. 换乘候车
+            NavState xwait = copyNav(arr);
+            xwait.lineName = xLine == null ? rc.line : xLine;
+            xwait.direction = xDir == null ? "" : xDir;
+            xwait.milestone = "wait";
+            xwait.boarding = true;
+            xwait.segmentArrived = false;
+            xwait.nextLine = "";
+            xwait.next = "2分钟";
+            xwait.next2 = "6分钟";
+            xwait.xferText = "在此换乘 " + xwait.lineName
+                    + (xDir == null || xDir.isEmpty() ? "" : "（" + xDir + "）");
+            out.add(xwait);
+
+            // 9. 换乘上车
+            NavState xboard = copyNav(xwait);
+            xboard.milestone = "next";
+            xboard.boarding = false;
+            xboard.next = "";
+            xboard.next2 = "";
+            out.add(xboard);
+
+            // 10. 换乘后行程中
+            NavState after = copyNav(cur);
+            while (after.curIndex < total - 1) {
+                rc.advance(after);
+                if (after.curIndex >= total - 1) break;
+                NavState frame = copyNav(after);
+                frame.boarding = false;
+                frame.segmentArrived = false;
+                frame.nextLine = "";
+                frame.milestone = "cur";
+                out.add(frame);
+            }
+            // 11. 终到
+            NavState fin = copyNav(after);
+            fin.ended = true;
+            fin.milestone = "final";
+            fin.boarding = false;
+            fin.segmentArrived = false;
+            fin.nextLine = "";
+            fin.remainStations = 0;
+            fin.upcoming = new String[0];
+            fin.xferText = "已到达终点站 " + fin.endName;
+            out.add(fin);
+        } else {
+            // 无换乘直达线路兜底
+            NavState after = copyNav(cur);
+            while (after.curIndex < total - 1) {
+                rc.advance(after);
+                if (after.curIndex >= total - 1) break;
+                NavState frame = copyNav(after);
+                frame.boarding = false;
+                frame.milestone = "cur";
+                out.add(frame);
+            }
+            NavState fin = copyNav(after);
+            fin.ended = true;
+            fin.milestone = "final";
+            fin.boarding = false;
+            fin.remainStations = 0;
+            fin.upcoming = new String[0];
+            fin.xferText = "已到达终点站 " + fin.endName;
+            out.add(fin);
+        }
+        return out;
+    }
+
+    private static NavState copyNav(NavState s) {
+        NavState d = new NavState();
+        if (s == null) return d;
+        d.active = s.active;
+        d.ended = s.ended;
+        d.curStation = s.curStation;
+        d.curIndex = s.curIndex;
+        d.totalStations = s.totalStations;
+        d.remainStations = s.remainStations;
+        d.lineName = s.lineName;
+        d.direction = s.direction;
+        d.upcoming = s.upcoming == null ? new String[0] : s.upcoming.clone();
+        d.xferText = s.xferText;
+        d.remainMinutes = s.remainMinutes;
+        d.eta = s.eta;
+        d.fare = s.fare;
+        d.signalWeak = s.signalWeak;
+        d.endName = s.endName;
+        d.isBus = s.isBus;
+        d.boarding = s.boarding;
+        d.milestone = s.milestone;
+        d.next = s.next;
+        d.next2 = s.next2;
+        d.exit = s.exit;
+        d.segmentArrived = s.segmentArrived;
+        d.nextLine = s.nextLine;
+        d.nextLineBus = s.nextLineBus;
+        d.walkTo = s.walkTo;
+        d.walkMeters = s.walkMeters;
+        d.walkSeconds = s.walkSeconds;
+        d.walkPort = s.walkPort;
+        return d;
+    }
+
     /** 用户手动结束行程 */
     public void end(Context ctx) {
         handler.removeCallbacks(timerTick);
@@ -287,6 +504,8 @@ public final class TripManager {
         tracker = null;
         timerMode = false;
         locating = false;
+        demoStates = null;
+        demoIdx = 0;
         if (ctx != null) {
             // v1.6.67：联动模式——点「结束行程」时按本次行程的真实来源（TripOrigin）
             // 路由结束指令到对应地图进程：
@@ -384,6 +603,8 @@ public final class TripManager {
         }
         route = rc;
         state = s;
+        demoStates = null;
+        demoIdx = 0;
         IslandSender.current = s;
         IslandSender.currentRoute = rc;
         AppLog.i("TripManager.restore: 恢复行程 " + rc.label + " 第" + (s.curIndex + 1) + "/" + s.totalStations + "站");

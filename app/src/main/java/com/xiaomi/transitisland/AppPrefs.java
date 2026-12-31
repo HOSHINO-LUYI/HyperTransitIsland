@@ -51,6 +51,8 @@ public final class AppPrefs {
     private static final String K_QR_ALIPAY = "island_qr_alipay";
     private static final String K_QR_WECHAT = "island_qr_wechat";
     private static final String K_SMART_CARD = "island_smart_card";
+    /** v1.7.13：首次安装/升级后一次性确保乘车码按钮默认开启 */
+    private static final String K_QR_DEFAULTS_V2 = "island_qr_defaults_v2";
 
     private AppPrefs() {}
 
@@ -219,6 +221,20 @@ public final class AppPrefs {
         if (sec < 1) sec = 1;
         if (sec > 5) sec = 5;
         sp(c).edit().putInt(K_WATCH_SYNC_SEC, sec).apply();
+    }
+
+    /**
+     * v1.7.13：首次安装或从旧版升级后，默认同时显示支付宝/微信乘车码按钮。
+     * 只执行一次，之后用户手动关闭不会再次被重置。
+     */
+    public static void ensureQrDefaultsOnFirstRun(Context c) {
+        SharedPreferences s = sp(c);
+        if (s.getBoolean(K_QR_DEFAULTS_V2, false)) return;
+        s.edit()
+                .putBoolean(K_QR_ALIPAY, true)
+                .putBoolean(K_QR_WECHAT, true)
+                .putBoolean(K_QR_DEFAULTS_V2, true)
+                .apply();
     }
 
     public static boolean alipayQrPref(Context c) {

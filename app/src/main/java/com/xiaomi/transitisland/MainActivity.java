@@ -118,6 +118,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         AppLog.init(this); // v522：日志持久化初始化
+        AppPrefs.ensureQrDefaultsOnFirstRun(this); // v1.7.13：默认显示支付宝/微信乘车码按钮
         if (!WelcomeActivity.isSeen(this)) {
             Intent welcome = new Intent(this, WelcomeActivity.class);
             welcome.putExtra(WelcomeActivity.EXTRA_REPLAY, false);

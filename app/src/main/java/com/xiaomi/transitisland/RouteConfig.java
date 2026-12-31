@@ -6,10 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * v3.3.14：模拟线路配置（两条地铁换乘 + 一条公交）。
- *  - route1：9→10号线（观音桥→国博中心，红土地站换乘）
- *  - route2：3→2→1→环（观音桥→重庆西站，牛角沱/大坪/沙坪坝三次换乘）
- *  - route3：公交601路（观音桥→石桥铺，重庆主城线路）
+ * 线路配置：内置测试线路 + 地图 API 规划线路。
+ * v1.7.13：唯一内置测试线路为 10号线 重庆北站→四公里（南湖换环线），
+ * 测试演示覆盖步行/候车/上车/行程中/换乘/终到等完整状态。
  */
 public final class RouteConfig {
     public final String label;      // 按钮文案
@@ -104,10 +103,12 @@ public final class RouteConfig {
     public static final List<RouteConfig> ALL = new ArrayList<>();
 
     static {
-        // v3.5.5：测试线路由内置全国站表展开（3号线 观音桥→两路口，换 1 号线→璧山），
-        // 不再硬编码站序；站表缺失时回退内置兜底站序，保证演示不中断。
-        String[] seg1 = CityStations.expandStations("chongqing", "3号线", "观音桥", "两路口");
-        String[] seg2 = CityStations.expandStations("chongqing", "1号线", "两路口", "璧山");
+        // v1.7.13：唯一内置测试线路——10号线 重庆北站北广场→南湖，换环线→四公里。
+        // 由内置站表展开；站表缺失时回退内置兜底站序，保证演示不中断。
+        String[] seg1 = CityStations.expandStations(
+                "chongqing", "10号线", "重庆北站北广场", "南湖");
+        String[] seg2 = CityStations.expandStations(
+                "chongqing", "环线", "南湖", "四公里");
         String[] full;
         int xAt = -1;
         if (seg1 != null && seg2 != null && seg1.length >= 2 && seg2.length >= 2) {
@@ -117,56 +118,24 @@ public final class RouteConfig {
             xAt = seg1.length - 1;
             full = all.toArray(new String[0]);
         } else {
-            full = new String[]{"观音桥", "牛角沱", "两路口", "七星岗", "较场口", "小什字",
-                    "朝天门", "大坪", "石油路", "石桥铺", "沙坪坝", "杨公桥", "烈士墓",
-                    "磁器口", "石井坡", "双碑", "赖家桥", "微电园", "陈家桥", "大学城",
-                    "尖顶坡", "璧山"};
-            xAt = 2;
+            full = new String[]{"重庆北站北广场", "重庆北站南广场", "龙头寺公园",
+                    "红土地", "鲤鱼池", "曾家岩", "大礼堂", "七星岗", "后堡",
+                    "万寿路", "南湖", "四公里"};
+            xAt = 10;
         }
         int n = full.length;
         int[] legs = new int[n - 1];
         for (int i = 0; i < legs.length; i++) legs[i] = 2; // 站间约 2 分钟（演示）
         RouteConfig r1 = new RouteConfig(
-                "3→1号线 · 观音桥→璧山",
-                "3号线", "鱼洞方向",
-                full, legs, 7, -1, "璧山",
+                "10→环线 · 重庆北站→四公里",
+                "10号线", "兰花路方向",
+                full, legs, 4, -1, "四公里",
                 xAt >= 0 ? new int[]{xAt} : new int[0],
-                xAt >= 0 ? new String[]{"1号线"} : new String[0],
-                xAt >= 0 ? new String[]{"璧山方向"} : new String[0]);
-        // v1.0：测试线路固定重庆线路色，不受当前定位/手动切换城市影响
-        r1.planLineColors = new int[]{0xFF2249A3, 0xFFCC0000};
+                xAt >= 0 ? new String[]{"环线"} : new String[0],
+                xAt >= 0 ? new String[]{"重庆图书馆方向"} : new String[0]);
+        // 测试线路固定重庆线路色：10号线紫、环线金
+        r1.planLineColors = new int[]{0xFF5F249F, 0xFFF2A900};
         ALL.add(r1);
-
-        // v1.0：第二条测试线路——3号线 观音桥→红旗河沟，换 6号线（国博线）→重庆国际博览中心
-        String[] seg1b = CityStations.expandStations("chongqing", "3号线", "观音桥", "红旗河沟");
-        String[] seg2b = CityStations.expandStations("chongqing", "6号线", "红旗河沟", "重庆国际博览中心");
-        String[] fullB;
-        int xAtB = -1;
-        if (seg1b != null && seg2b != null && seg1b.length >= 2 && seg2b.length >= 2) {
-            List<String> allB = new ArrayList<>();
-            for (String s : seg1b) allB.add(s);
-            for (int i = 1; i < seg2b.length; i++) allB.add(seg2b[i]);
-            xAtB = seg1b.length - 1;
-            fullB = allB.toArray(new String[0]);
-        } else {
-            fullB = new String[]{"观音桥", "红旗河沟", "花卉园", "大龙山", "冉家坝",
-                    "光电园", "大竹林", "康庄", "九曲河", "礼嘉",
-                    "欢乐谷", "黄茅坪", "高义口", "重庆国际博览中心"};
-            xAtB = 1;
-        }
-        int nB = fullB.length;
-        int[] legsB = new int[nB - 1];
-        for (int i = 0; i < legsB.length; i++) legsB[i] = 2; // 站间约 2 分钟（演示）
-        RouteConfig r2 = new RouteConfig(
-                "3→6号线 · 观音桥→国博中心",
-                "3号线", "江北机场方向",
-                fullB, legsB, 6, -1, "重庆国际博览中心",
-                xAtB >= 0 ? new int[]{xAtB} : new int[0],
-                xAtB >= 0 ? new String[]{"6号线"} : new String[0],
-                xAtB >= 0 ? new String[]{"北碚方向"} : new String[0]);
-        // v1.0：测试线路固定重庆线路色
-        r2.planLineColors = new int[]{0xFF2249A3, 0xFFEA6183};
-        ALL.add(r2);
     }
 
     /**
