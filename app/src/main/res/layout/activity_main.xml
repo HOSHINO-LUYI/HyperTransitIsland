@@ -189,6 +189,64 @@
             android:id="@+id/cardWatch"
             layout="@layout/layout_watch_card" />
 
+        <!-- v1.7.11：自定义同步/查询时间（Root 主页设备卡下方，1~5 秒） -->
+        <LinearLayout
+            android:id="@+id/cardWatchInterval"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:tag="glass"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/rowWatchInterval"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?android:attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="自定义同步查询时间"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvWatchInterval"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="1秒"
+                    android:textColor="@color/brand_blue"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="4dp"
+                    android:text="▾"
+                    android:textColor="@color/brand_blue"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="设置过快的查询和同步时间，会导致设备耗电量增加，请谨慎选择"
+                android:textColor="@color/text_third"
+                android:textSize="11sp" />
+        </LinearLayout>
+
         <!-- v1.6.27：手表同步双开关（Root 主页、设备连接卡下方；两开关同卡） -->
         <LinearLayout
             android:id="@+id/cardSyncSwitches"

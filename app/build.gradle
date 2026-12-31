@@ -203,8 +203,8 @@ android {
         // v1.7.8：GitHub Release 在线检查/下载安装链路测试包。
         // v1.7.9：更新日志仅展示当前版本，日志内容沿用 v1.7.8。
         // v1.7.10：修复在线更新弹窗长日志挤出操作按钮的问题。
-        versionCode = 710
-        versionName = "1.7.10"
+        versionCode = 711
+        versionName = "1.7.11"
         buildConfigField "String", "BUILD_TIME", "\"${appBuildTime}\""
         // 地图 Web API Key 优先读设置页保存值，此处为默认空值；
         // 空值时自动降级内置测试线路，不填也能运行。
@@ -216,8 +216,23 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        // 当前工程没有独立 release 密钥；沿用 debug 证书，保证可覆盖已安装的测试包，
+        // 并使 GitHub Release 在线更新下载后的签名与已安装 v1.7.x 一致。
+        releaseCompat {
+            storeFile new File(System.getProperty('user.home'), '.android/debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
     buildTypes {
         release {
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.releaseCompat
         }
     }
 

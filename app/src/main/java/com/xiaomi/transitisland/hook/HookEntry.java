@@ -28,6 +28,8 @@ public final class HookEntry extends XposedModule {
     private static final String HEALTH = "com.mi.health";
     private static final String VOICE_ASSIST = "com.miui.voiceassist";
     private static final String PERSONAL_ASSIST = "com.miui.personalassistant";
+    /** v1.7.11：小米智能卡（从大岛按钮拉起系统刷卡页的进程内桥） */
+    private static final String SMART_CARD = "com.miui.tsmclient";
 
     @Override
     public void onPackageLoaded(PackageLoadedParam param) {
@@ -42,6 +44,10 @@ public final class HookEntry extends XposedModule {
         }
         if (PERSONAL_ASSIST.equals(pkg)) {
             SmartAssistantHook.install(this, param.getDefaultClassLoader());
+            return;
+        }
+        if (SMART_CARD.equals(pkg)) {
+            SmartCardHook.install(this, param.getDefaultClassLoader());
             return;
         }
         if (!AMAP.equals(pkg) && !BAIDU.equals(pkg)) return;

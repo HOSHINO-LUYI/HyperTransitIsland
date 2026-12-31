@@ -84,6 +84,9 @@ public final class WatchBridge {
     /** v1.6.27：上次互联权限复核时刻（手表重装会重置授权，需周期性复核） */
     private static volatile long sLastPermCheck;
     private static Runnable sPending;
+    /** v1.7.11：按用户设置的秒数周期同步手表（1~5 秒，默认 1 秒） */
+    private static Runnable sPeriodic;
+    private static int sPeriodicSec = -1;
     /** v1.6.24：码号上岛时节点尚未绑定，待绑定成功后补拉手表码号页 */
     private static volatile boolean sPendingMemoryLaunch;
 
@@ -112,6 +115,7 @@ public final class WatchBridge {
             loadWatchAppInfo();
             registerPrefsListener();
             registerServiceListener();
+            schedulePeriodicSync();
         } catch (Throwable t) {
             Log.e(TAG, "init failed", t);
         }
@@ -170,6 +174,74 @@ public final class WatchBridge {
             }
         };
         sMain.postDelayed(sPending, 400L);
+    }
+
+    /** v1.7.11：读取当前同步间隔并按周期向手表推送（仅手表近期活跃时发送）。 */
+    private static void schedulePeriodicSync() {
+        if (sMain == null || sCtx == null) return;
+        try {
+            if (sPeriodic != null) {
+                sMain.removeCallbacks(sPeriodic);
+                sPeriodic = null;
+            }
+            final int sec = AppPrefs.watchSyncSec(sCtx);
+            sPeriodicSec = sec;
+            sPeriodic = new Runnable() {
+                @Override
+                public void run() {
+                    if (sMain == null || sCtx == null) return;
+                    int cur = sPeriodicSec;
+                    try {
+                        cur = AppPrefs.watchSyncSec(sCtx);
+                        if (cur != sPeriodicSec) {
+                            schedulePeriodicSync();
+                            return;
+                        }
+                        if (sNodeId != null
+                                && System.currentTimeMillis() - sLastWatchTs <= PUSH_WINDOW_MS) {
+                            sendSyncConfig();
+                            sendText(buildTripJson());
+                        }
+                    } catch (Throwable t) {
+                        Log.e(TAG, "periodic sync failed", t);
+                    }
+                    if (sMain != null && sPeriodic == this) {
+                        long delay = Math.max(1, cur) * 1000L;
+                        sMain.postDelayed(this, delay);
+                    }
+                }
+            };
+            sMain.postDelayed(sPeriodic, Math.max(1, sec) * 1000L);
+            Log.i(TAG, "periodic sync every " + sec + "s");
+        } catch (Throwable t) {
+            Log.e(TAG, "schedulePeriodicSync failed", t);
+        }
+    }
+
+    /** v1.7.11：设置页修改间隔后立即重排定时器并把新间隔下发给手表。 */
+    public static void onSyncIntervalChanged() {
+        try {
+            schedulePeriodicSync();
+            if (sNodeId != null) {
+                sendSyncConfig();
+                sendText(buildTripJson());
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "onSyncIntervalChanged failed", t);
+        }
+    }
+
+    /** v1.7.11：下发手表查询间隔命令（sync_config），手表端据此重设轮询定时器。 */
+    private static void sendSyncConfig() {
+        if (sCtx == null) return;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("type", "sync_config");
+            o.put("syncSec", AppPrefs.watchSyncSec(sCtx));
+            sendText(o.toString());
+        } catch (Throwable t) {
+            Log.e(TAG, "sendSyncConfig failed", t);
+        }
     }
 
     private static void registerServiceListener() {
@@ -356,6 +428,7 @@ public final class WatchBridge {
                 }
                 String type = req.optString("type", "");
                 if ("get_trip_info".equals(type) || "get_trip".equals(type)) {
+                    sendSyncConfig();
                     sendText(buildTripJson());
                     pushMemoryFrames();
                     // v1.6.26：首页 3s 兜底轮询顺带刷新高铁卡（现算过期）
@@ -363,7 +436,14 @@ public final class WatchBridge {
                 } else if ("get_train_info".equals(type)) {
                     pushTrainFrame();
                 } else if ("ping".equals(type)) {
-                    sendText("{\"type\":\"pong\"}");
+                    try {
+                        JSONObject pong = new JSONObject();
+                        pong.put("type", "pong");
+                        if (sCtx != null) pong.put("syncSec", AppPrefs.watchSyncSec(sCtx));
+                        sendText(pong.toString());
+                    } catch (Throwable ignore) {
+                        sendText("{\"type\":\"pong\"}");
+                    }
                 } else if ("memory_hide".equals(type)) {
                     // v1.6.22：手表端点「删除」→ 只在手表侧隐藏，手机端岛卡不受影响
                     MemoryStore.hide(sCtx, req.optString("fp", ""));
@@ -1216,6 +1296,7 @@ public final class WatchBridge {
             // v1.4.9：先把手表端拉起来，再推一帧 —— 用户点「立即同步」时期望"手表直接亮起来"
             launchWatchApp();
             // v1.6.27：主动同步=全量（行程提醒 + 码号 + 高铁行程），不再只推行程帧
+            sendSyncConfig();
             sendText(buildTripJson());
             pushMemoryFrames();
             pushTrainFrame();
@@ -1390,6 +1471,7 @@ public final class WatchBridge {
                 out.put("watchModel", sNodeName);
             }
             out.put("rootMode", sCtx != null && AppPrefs.isRootMode(sCtx));
+            out.put("syncSec", sCtx != null ? AppPrefs.watchSyncSec(sCtx) : 1);
 
             // v1.6.22：主页行程卡用 —— 发起导航的地图 App（手表端据此换图标）、
             // 起点站与终点站（手表端卡片副行显示「起点——终点」）

@@ -59,6 +59,8 @@
         <package android:name="com.autonavi.minimap" />
         <package android:name="com.baidu.BaiduMap" />
         <package android:name="com.miui.voiceassist" />
+        <!-- v1.7.11：大岛/小组件「智能卡刷卡」按钮查询与拉起小米智能卡 -->
+        <package android:name="com.miui.tsmclient" />
     </queries>
 
 

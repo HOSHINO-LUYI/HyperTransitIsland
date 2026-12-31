@@ -24,9 +24,10 @@ public final class AppPrefs {
     public static final String BYPASS_MODULE = "module";
     public static final String BYPASS_SHIZUKU = "shizuku";
 
-    /** v490：大岛模板（自定义通道）——详细信息模板（默认，行程全览）/ 简洁信息模板（小组件样式）。 */
+    /** v490：大岛模板（自定义通道）——详细信息模板（默认，行程全览）/ 简洁信息模板（小组件样式）/ 自定义模板。 */
     public static final String TPL_DETAIL = "detail";
     public static final String TPL_SIMPLE = "simple";
+    public static final String TPL_CUSTOM = "custom";
 
     /** v1.1.0：行程数据源——自驱动（默认，App 内规划+GPS 判定） / 高德联动（hook 高德，无需 AK）。 */
     public static final String TRIP_SELF = "self";
@@ -44,6 +45,12 @@ public final class AppPrefs {
     private static final String K_TRAIN_SYNC = "train_sync_enabled";
     /** v1.6.28（试验）：码号焦点通知（param_v2 → 表端超级岛样式） */
     private static final String K_MEMORY_FOCUS = "memory_focus_enabled";
+    /** v1.7.11：手机/手表同步与查询间隔（秒，1~5，默认 1） */
+    private static final String K_WATCH_SYNC_SEC = "watch_sync_query_sec";
+    /** v1.7.11：大岛/小组件乘车码按钮与小米智能卡按钮显示偏好 */
+    private static final String K_QR_ALIPAY = "island_qr_alipay";
+    private static final String K_QR_WECHAT = "island_qr_wechat";
+    private static final String K_SMART_CARD = "island_smart_card";
 
     private AppPrefs() {}
 
@@ -176,15 +183,75 @@ public final class AppPrefs {
     // ── 大岛模板（v490） ────────────────────────────────
     public static String islandTemplate(Context c) {
         String s = sp(c).getString(K_TEMPLATE, TPL_DETAIL);
-        return TPL_SIMPLE.equals(s) ? TPL_SIMPLE : TPL_DETAIL;
+        if (TPL_SIMPLE.equals(s) || TPL_CUSTOM.equals(s)) return s;
+        return TPL_DETAIL;
     }
 
     public static void setIslandTemplate(Context c, String tpl) {
+        if (!TPL_SIMPLE.equals(tpl) && !TPL_CUSTOM.equals(tpl)) tpl = TPL_DETAIL;
         sp(c).edit().putString(K_TEMPLATE, tpl).apply();
     }
 
     public static boolean isSimpleTemplate(Context c) {
         return TPL_SIMPLE.equals(islandTemplate(c));
+    }
+
+    public static boolean isCustomTemplate(Context c) {
+        return TPL_CUSTOM.equals(islandTemplate(c));
+    }
+
+    // ── v1.7.11：同步/查询间隔与乘车码按钮显示偏好 ────────────────
+    public static int watchSyncSec(Context c) {
+        int v;
+        try {
+            v = sp(c).getInt(K_WATCH_SYNC_SEC, 1);
+        } catch (Throwable t) {
+            v = 1;
+        }
+        if (v < 1) v = 1;
+        if (v > 5) v = 5;
+        return v;
+    }
+
+    public static void setWatchSyncSec(Context c, int sec) {
+        if (sec < 1) sec = 1;
+        if (sec > 5) sec = 5;
+        sp(c).edit().putInt(K_WATCH_SYNC_SEC, sec).apply();
+    }
+
+    public static boolean alipayQrPref(Context c) {
+        return sp(c).getBoolean(K_QR_ALIPAY, true);
+    }
+
+    public static boolean wechatQrPref(Context c) {
+        return sp(c).getBoolean(K_QR_WECHAT, true);
+    }
+
+    public static boolean showAlipayQr(Context c) {
+        // 详细/简洁模板保持历史行为（显示）；自定义模板按用户勾选
+        if (!isCustomTemplate(c)) return true;
+        return alipayQrPref(c);
+    }
+
+    public static boolean showWechatQr(Context c) {
+        if (!isCustomTemplate(c)) return true;
+        return wechatQrPref(c);
+    }
+
+    public static void setShowAlipayQr(Context c, boolean on) {
+        sp(c).edit().putBoolean(K_QR_ALIPAY, on).apply();
+    }
+
+    public static void setShowWechatQr(Context c, boolean on) {
+        sp(c).edit().putBoolean(K_QR_WECHAT, on).apply();
+    }
+
+    public static boolean showSmartCardButton(Context c) {
+        return sp(c).getBoolean(K_SMART_CARD, false);
+    }
+
+    public static void setShowSmartCardButton(Context c, boolean on) {
+        sp(c).edit().putBoolean(K_SMART_CARD, on).apply();
     }
 
     // ── 行程数据源（v1.1.0：自驱动 / 高德联动） ─────────────────

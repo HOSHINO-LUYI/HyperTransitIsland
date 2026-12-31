@@ -73,6 +73,16 @@
             android:contentDescription="微信乘车码"
             android:scaleType="fitCenter"
             tools:src="@drawable/qr_wechat_icon" />
+
+        <ImageView
+            android:id="@+id/islandQrSmartCard"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginLeft="4dp"
+            android:contentDescription="小米智能卡刷卡"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            tools:src="@drawable/qr_smartcard_icon" />
     </LinearLayout>
 
     <!-- 行2：地铁车厢图标 + 剩余N站·XX站下车（贴大标题底部） -->

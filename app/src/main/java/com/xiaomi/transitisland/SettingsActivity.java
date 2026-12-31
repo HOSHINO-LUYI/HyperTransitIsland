@@ -50,8 +50,12 @@ public class SettingsActivity extends Activity {
     // v1.6.51：表端焦点通知放行开关（Hook 小米运动健康白名单）
     private Switch swWatchFocus;
     private boolean suppressWatchListener;
-    // v490：大岛模板切换（详细信息 / 简洁信息）
-    private RadioButton rbTplDetail, rbTplSimple;
+    // v490：大岛模板切换（详细信息 / 简洁信息 / 自定义）
+    private RadioButton rbTplDetail, rbTplSimple, rbTplCustom;
+    private LinearLayout customQrPanel;
+    private CheckBox cbQrAlipay, cbQrWechat;
+    private Switch swSmartCardButton;
+    private boolean suppressQrPrefs;
     // v1.1.0：行程数据源切换（自驱动 / 高德联动）
     private RadioButton rbTripSelf, rbTripLinked;
     /** v1.5.0：运行模式提示行 / 测试演示间隔输入 */
@@ -73,6 +77,12 @@ public class SettingsActivity extends Activity {
 
     private SharedPreferences prefs() {
         return getSharedPreferences("htisland_cfg", Context.MODE_PRIVATE);
+    }
+
+    private void refreshCustomQrPanel(boolean custom) {
+        if (customQrPanel != null) {
+            customQrPanel.setVisibility(custom ? View.VISIBLE : View.GONE);
+        }
     }
 
     /** v1.5.0：页面字号自适应——系统字体超大时钳制到布局可容纳范围 */
@@ -168,20 +178,70 @@ public class SettingsActivity extends Activity {
         // v1.6.17：右上角重启作用域入口（仅图标）
         View btnRestart = findViewById(R.id.btnRestartScopes);
         if (btnRestart != null) btnRestart.setOnClickListener(v -> showRestartScopeDialog());
-        // v490：大岛模板切换
+        // v490/v1.7.11：大岛模板切换（详细 / 简洁 / 自定义）+ 乘车码与智能卡按钮
         rbTplDetail = findViewById(R.id.rbTplDetail);
         rbTplSimple = findViewById(R.id.rbTplSimple);
+        rbTplCustom = findViewById(R.id.rbTplCustom);
+        customQrPanel = findViewById(R.id.customQrPanel);
+        cbQrAlipay = findViewById(R.id.cbQrAlipay);
+        cbQrWechat = findViewById(R.id.cbQrWechat);
+        swSmartCardButton = findViewById(R.id.swSmartCardButton);
         if (rbTplDetail != null && rbTplSimple != null) {
-            boolean simpleTpl = AppPrefs.isSimpleTemplate(this);
-            rbTplDetail.setChecked(!simpleTpl);
-            rbTplSimple.setChecked(simpleTpl);
+            String tpl = AppPrefs.islandTemplate(this);
+            boolean detail = AppPrefs.TPL_DETAIL.equals(tpl);
+            boolean simple = AppPrefs.TPL_SIMPLE.equals(tpl);
+            boolean custom = AppPrefs.TPL_CUSTOM.equals(tpl);
+            rbTplDetail.setChecked(detail);
+            rbTplSimple.setChecked(simple);
+            if (rbTplCustom != null) rbTplCustom.setChecked(custom);
+            refreshCustomQrPanel(custom);
             rbTplDetail.setOnClickListener(v -> {
                 rbTplSimple.setChecked(false);
+                if (rbTplCustom != null) rbTplCustom.setChecked(false);
                 AppPrefs.setIslandTemplate(this, AppPrefs.TPL_DETAIL);
+                refreshCustomQrPanel(false);
             });
             rbTplSimple.setOnClickListener(v -> {
                 rbTplDetail.setChecked(false);
+                if (rbTplCustom != null) rbTplCustom.setChecked(false);
                 AppPrefs.setIslandTemplate(this, AppPrefs.TPL_SIMPLE);
+                refreshCustomQrPanel(false);
+            });
+            if (rbTplCustom != null) {
+                rbTplCustom.setOnClickListener(v -> {
+                    rbTplDetail.setChecked(false);
+                    rbTplSimple.setChecked(false);
+                    AppPrefs.setIslandTemplate(this, AppPrefs.TPL_CUSTOM);
+                    refreshCustomQrPanel(true);
+                });
+            }
+        }
+        suppressQrPrefs = true;
+        if (cbQrAlipay != null) cbQrAlipay.setChecked(AppPrefs.alipayQrPref(this));
+        if (cbQrWechat != null) cbQrWechat.setChecked(AppPrefs.wechatQrPref(this));
+        if (swSmartCardButton != null) swSmartCardButton.setChecked(AppPrefs.showSmartCardButton(this));
+        suppressQrPrefs = false;
+        if (cbQrAlipay != null) {
+            cbQrAlipay.setOnCheckedChangeListener((b, on) -> {
+                if (suppressQrPrefs) return;
+                AppPrefs.setShowAlipayQr(this, on);
+            });
+        }
+        if (cbQrWechat != null) {
+            cbQrWechat.setOnCheckedChangeListener((b, on) -> {
+                if (suppressQrPrefs) return;
+                AppPrefs.setShowWechatQr(this, on);
+            });
+        }
+        if (swSmartCardButton != null) {
+            swSmartCardButton.setOnCheckedChangeListener((b, on) -> {
+                if (suppressQrPrefs) return;
+                AppPrefs.setShowSmartCardButton(this, on);
+                if (on) {
+                    Toast.makeText(this,
+                            "已开启。请在 LSPosed 中勾选「小米智能卡（com.miui.tsmclient）」作用域，再重启它",
+                            Toast.LENGTH_LONG).show();
+                }
             });
         }
         // v1.1.0 行程数据源 → v1.5.0 运行模式（Root 联动 / 免 Root 自驱，功能互斥）

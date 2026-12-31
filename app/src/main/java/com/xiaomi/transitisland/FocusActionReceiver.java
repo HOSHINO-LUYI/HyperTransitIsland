@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import com.xiaomi.transitisland.hook.SmartCardHook;
 import com.xiaomi.transitisland.watch.WatchBridge;
 
 /**
@@ -19,6 +20,10 @@ public final class FocusActionReceiver extends BroadcastReceiver {
         try {
             if (intent == null || context == null) return;
             String action = intent.getAction();
+            if (SmartCardHook.ACTION_OPEN.equals(action)) {
+                SmartCardLauncher.requestOpen(context);
+                return;
+            }
             if (action != null && !MemoryFocusSender.ACTION_DONE.equals(action)) return;
             Context c = context.getApplicationContext();
             WatchBridge.completeMemory(c,

@@ -85,6 +85,15 @@
                 android:layout_marginLeft="6dp"
                 android:contentDescription="微信乘车码"
                 android:scaleType="fitCenter" />
+
+            <ImageView
+                android:id="@+id/islandQrSmartCard"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginLeft="6dp"
+                android:contentDescription="小米智能卡刷卡"
+                android:scaleType="fitCenter"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 

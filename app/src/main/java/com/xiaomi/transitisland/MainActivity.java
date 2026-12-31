@@ -22,6 +22,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
 import android.widget.Switch;
@@ -52,6 +53,9 @@ public class MainActivity extends Activity {
     private Button btnOpenLinkedMap;
     /** v1.6.1：Root 模式主页 手表/手环 状态卡片 */
     private LinearLayout cardWatch;
+    /** v1.7.11：自定义同步/查询时间卡片（1~5 秒） */
+    private LinearLayout cardWatchInterval;
+    private TextView tvWatchInterval;
     // v1.6.27：主页双同步开关卡片（设备连接卡下方，仅 Root 显示）
     private LinearLayout cardSyncSwitches;
     private Switch swMainMemSync;
@@ -73,7 +77,7 @@ public class MainActivity extends Activity {
     /** v1.6.4：Root 主页行程卡片（对齐桌面小组件模板） */
     private LinearLayout cardTripRoot;
     private TextView islandTitle, islandSub, islandEta, islandEndBtn;
-    private ImageView islandTrack, islandTrainIcon, islandQrAlipay, islandQrWechat;
+    private ImageView islandTrack, islandTrainIcon, islandQrAlipay, islandQrWechat, islandQrSmartCard;
     private TextView tvTripLine, tvTripSub, tvTripCur, tvTripNext, tvTripRemain, tvTripEta, tvTripFare;
     private EditText etStart, etEnd;
     private TextView tvSearchState;
@@ -164,6 +168,16 @@ public class MainActivity extends Activity {
         watchFaceBg = findViewById(R.id.watchFaceBg);
         tvWatchHint = findViewById(R.id.tvWatchHint);
         btnWatchSync = findViewById(R.id.btnWatchSync);
+        cardWatchInterval = findViewById(R.id.cardWatchInterval);
+        tvWatchInterval = findViewById(R.id.tvWatchInterval);
+        View rowWatchInterval = findViewById(R.id.rowWatchInterval);
+        if (rowWatchInterval != null) {
+            rowWatchInterval.setOnClickListener(v -> showWatchIntervalMenu());
+        }
+        if (cardWatchInterval != null) {
+            cardWatchInterval.setOnClickListener(v -> showWatchIntervalMenu());
+        }
+        updateWatchIntervalUi();
         // v1.6.4：Root 主页行程卡片（小组件模板）
         cardTripRoot = findViewById(R.id.cardTripRoot);
         islandTitle = findViewById(R.id.islandTitle);
@@ -174,6 +188,7 @@ public class MainActivity extends Activity {
         islandTrainIcon = findViewById(R.id.islandTrainIcon);
         islandQrAlipay = findViewById(R.id.islandQrAlipay);
         islandQrWechat = findViewById(R.id.islandQrWechat);
+        islandQrSmartCard = findViewById(R.id.islandQrSmartCard);
         if (btnWatchSync != null) {
             btnWatchSync.setOnClickListener(v -> {
                 int r = WatchBridge.syncNow();
@@ -1732,6 +1747,10 @@ public class MainActivity extends Activity {
         if (cardWatch != null) {
             cardWatch.setVisibility(root ? View.VISIBLE : View.GONE);
         }
+        if (cardWatchInterval != null) {
+            cardWatchInterval.setVisibility(root ? View.VISIBLE : View.GONE);
+        }
+        updateWatchIntervalUi();
         // v1.6.27：双同步开关卡片仅 Root 显示；回显偏好时屏蔽监听避免误清快照
         if (cardSyncSwitches != null) {
             cardSyncSwitches.setVisibility(root ? View.VISIBLE : View.GONE);
@@ -1758,6 +1777,37 @@ public class MainActivity extends Activity {
             refreshRootTripUi();
         } else {
             refreshTripUi();
+        }
+    }
+
+    /** v1.7.11：同步/查询间隔卡片回显 */
+    private void updateWatchIntervalUi() {
+        if (tvWatchInterval != null) {
+            tvWatchInterval.setText(AppPrefs.watchSyncSec(this) + "秒");
+        }
+    }
+
+    /** v1.7.11：下拉选择手机同步手表 / 手表查询手机的间隔（1~5 秒） */
+    private void showWatchIntervalMenu() {
+        if (tvWatchInterval == null) return;
+        try {
+            PopupMenu pm = new PopupMenu(this, tvWatchInterval);
+            for (int sec = 1; sec <= 5; sec++) {
+                pm.getMenu().add(0, sec, sec, sec + "秒");
+            }
+            pm.setOnMenuItemClickListener(item -> {
+                int sec = item.getItemId();
+                if (sec < 1 || sec > 5) return false;
+                AppPrefs.setWatchSyncSec(this, sec);
+                updateWatchIntervalUi();
+                WatchBridge.onSyncIntervalChanged();
+                Toast.makeText(this, "已设置为每 " + sec + " 秒同步/查询一次",
+                        Toast.LENGTH_SHORT).show();
+                return true;
+            });
+            pm.show();
+        } catch (Throwable t) {
+            AppLog.e("同步间隔下拉: " + t);
         }
     }
 
@@ -1846,9 +1896,13 @@ public class MainActivity extends Activity {
         wireQrButtons();
     }
 
-    /** v1.6.4：主页行程卡乘车码按钮（与小组件同一套拉起意图） */
+    /** v1.6.4/v1.7.11：主页行程卡乘车码与智能卡按钮（与小组件同一套显隐偏好/意图） */
     private void wireQrButtons() {
+        boolean showAli = AppPrefs.showAlipayQr(this);
+        boolean showWx = AppPrefs.showWechatQr(this);
+        boolean showSmart = AppPrefs.showSmartCardButton(this);
         if (islandQrAlipay != null) {
+            islandQrAlipay.setVisibility(showAli ? View.VISIBLE : View.GONE);
             islandQrAlipay.setImageResource(R.drawable.qr_alipay_icon);
             islandQrAlipay.setOnClickListener(v -> {
                 try {
@@ -1860,6 +1914,7 @@ public class MainActivity extends Activity {
             });
         }
         if (islandQrWechat != null) {
+            islandQrWechat.setVisibility(showWx ? View.VISIBLE : View.GONE);
             islandQrWechat.setImageResource(R.drawable.qr_wechat_icon);
             islandQrWechat.setOnClickListener(v -> {
                 try {
@@ -1868,6 +1923,11 @@ public class MainActivity extends Activity {
                     AppLog.e("微信乘车码: " + t);
                 }
             });
+        }
+        if (islandQrSmartCard != null) {
+            islandQrSmartCard.setVisibility(showSmart ? View.VISIBLE : View.GONE);
+            islandQrSmartCard.setImageResource(R.drawable.qr_smartcard_icon);
+            islandQrSmartCard.setOnClickListener(v -> SmartCardLauncher.requestOpen(this));
         }
     }
 

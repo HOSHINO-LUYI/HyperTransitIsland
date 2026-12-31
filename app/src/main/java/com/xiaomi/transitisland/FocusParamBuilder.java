@@ -1299,6 +1299,54 @@ public final class FocusParamBuilder {
                 android.net.Uri.parse("https://weixin.qq.com/"));
     }
 
+    /**
+     * v1.7.11：统一绑定大岛/小组件右上角乘车码与智能卡按钮。
+     * 按模板偏好控制支付宝/微信按钮显隐；智能卡按钮独立开关，点击后优先普通拉起，
+     * 失败则由 Hook 在小米智能卡进程内拉起刷卡页。
+     */
+    private static void applyIslandQrButtons(RemoteViews rv, Context ctx, boolean light, int reqBase) {
+        try {
+            boolean showAli = AppPrefs.showAlipayQr(ctx);
+            boolean showWx = AppPrefs.showWechatQr(ctx);
+            boolean showSmart = AppPrefs.showSmartCardButton(ctx);
+            rv.setViewVisibility(R.id.islandQrAlipay,
+                    showAli ? android.view.View.VISIBLE : android.view.View.GONE);
+            rv.setViewVisibility(R.id.islandQrWechat,
+                    showWx ? android.view.View.VISIBLE : android.view.View.GONE);
+            rv.setViewVisibility(R.id.islandQrSmartCard,
+                    showSmart ? android.view.View.VISIBLE : android.view.View.GONE);
+            if (showAli) {
+                rv.setImageViewResource(R.id.islandQrAlipay,
+                        light ? R.drawable.qr_alipay_icon_light : R.drawable.qr_alipay_icon);
+                android.content.Intent ia = new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("alipays://platformapi/startapp?appId=200011235"));
+                PendingIntent pa = PendingIntent.getActivity(ctx, reqBase + 1, ia,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                rv.setOnClickPendingIntent(R.id.islandQrAlipay, pa);
+            }
+            if (showWx) {
+                rv.setImageViewResource(R.id.islandQrWechat,
+                        light ? R.drawable.qr_wechat_icon_light : R.drawable.qr_wechat_icon);
+                android.content.Intent iw = wechatRideCodeIntent(ctx);
+                PendingIntent pw = PendingIntent.getActivity(ctx, reqBase + 2, iw,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                rv.setOnClickPendingIntent(R.id.islandQrWechat, pw);
+            }
+            if (showSmart) {
+                rv.setImageViewResource(R.id.islandQrSmartCard,
+                        light ? R.drawable.qr_smartcard_icon_light : R.drawable.qr_smartcard_icon);
+                android.content.Intent sc = new android.content.Intent(ctx, FocusActionReceiver.class);
+                sc.setAction(com.xiaomi.transitisland.hook.SmartCardHook.ACTION_OPEN);
+                PendingIntent ps = PendingIntent.getBroadcast(ctx, reqBase + 3, sc,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                rv.setOnClickPendingIntent(R.id.islandQrSmartCard, ps);
+            }
+        } catch (Throwable t) {
+            AppLog.e("大岛乘车码/智能卡按钮: " + t);
+        }
+    }
+
     static RemoteViews buildWidgetRv4(Context ctx, NavState s, RouteConfig route,
                                       PendingIntent endPi) {
         return buildWidgetRv4(ctx, s, route, endPi, 0);
@@ -1353,22 +1401,7 @@ public final class FocusParamBuilder {
         }
         rv.setTextViewText(R.id.islandTitle, widgetTitle);
         applyTransferChip(rv, R.id.islandTransferChip, s, route);
-        try {
-            rv.setImageViewResource(R.id.islandQrAlipay, R.drawable.qr_alipay_icon);
-            rv.setImageViewResource(R.id.islandQrWechat, R.drawable.qr_wechat_icon);
-            android.content.Intent ia = new android.content.Intent(
-                    android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse("alipays://platformapi/startapp?appId=200011235"));
-            PendingIntent pa = PendingIntent.getActivity(ctx, 2011, ia,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            rv.setOnClickPendingIntent(R.id.islandQrAlipay, pa);
-            android.content.Intent iw = wechatRideCodeIntent(ctx);
-            PendingIntent pw = PendingIntent.getActivity(ctx, 2012, iw,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            rv.setOnClickPendingIntent(R.id.islandQrWechat, pw);
-        } catch (Throwable qe) {
-            AppLog.e("小组件乘车码按钮: " + qe);
-        }
+        applyIslandQrButtons(rv, ctx, false, 2010);
 
         // 行2：车厢/公交图标 + N站·终点下车（v1.1.2：终点已带"站"不再重复拼）
         // v1.6.11：步行态行2 改「步行图标 + 共步行416米，6分钟 · 剩余N站」
@@ -1941,6 +1974,7 @@ public final class FocusParamBuilder {
                 if (light) {
                     simple.setImageViewResource(R.id.islandQrAlipay, R.drawable.qr_alipay_icon_light);
                     simple.setImageViewResource(R.id.islandQrWechat, R.drawable.qr_wechat_icon_light);
+                    simple.setImageViewResource(R.id.islandQrSmartCard, R.drawable.qr_smartcard_icon_light);
                 }
                 return simple;
             } catch (Throwable st) {
@@ -2134,31 +2168,8 @@ public final class FocusParamBuilder {
         // 行4：ETA（到达时间金色）+ 结束按钮
         rv.setTextViewText(R.id.islandEta, buildEta(s, !light));
         if (layoutRes == R.layout.layout_focus_island_expand) {
-            // v472：root 模式大岛右上角 → 支付宝/微信乘车码按钮
-            // （圆形浅灰半透明底 + 从原始图标提取的"支"字 / G气泡图案）
-            try {
-                // v476：深色玻璃版（大岛）/ 浅色深底版（通知中心白底）按场景切换
-                rv.setImageViewResource(R.id.islandQrAlipay,
-                        light ? R.drawable.qr_alipay_icon_light : R.drawable.qr_alipay_icon);
-                rv.setImageViewResource(R.id.islandQrWechat,
-                        light ? R.drawable.qr_wechat_icon_light : R.drawable.qr_wechat_icon);
-                android.content.Intent ia = new android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("alipays://platformapi/startapp?appId=200011235"));
-                PendingIntent pa = PendingIntent.getActivity(ctx, 2001, ia,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                rv.setOnClickPendingIntent(R.id.islandQrAlipay, pa);
-                // v480：微信乘车码——明文 scheme 已官方证伪：微信开放文档规定明文 URL Scheme
-//        path=pages/index/index 不存在 → 页面无法访问）。去掉 path 尝试让微信
-//        打开小程序默认首页；若仍无法访问则属明文 scheme 权限问题（需小程序
-//        后台开启），届时改用兜底：拉起微信后手动进入乘车码。
-                android.content.Intent iw = wechatRideCodeIntent(ctx);
-                PendingIntent pw = PendingIntent.getActivity(ctx, 2002, iw,
-                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                rv.setOnClickPendingIntent(R.id.islandQrWechat, pw);
-            } catch (Throwable t) {
-                AppLog.e("乘车码按钮: " + t);
-            }
+            // v1.7.11：大岛右上角按模板/开关显示支付宝、微信与小米智能卡按钮
+            applyIslandQrButtons(rv, ctx, light, 2000);
         }
 
         if (endPi != null) {
