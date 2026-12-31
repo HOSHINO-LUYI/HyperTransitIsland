@@ -1336,9 +1336,13 @@ public final class FocusParamBuilder {
             if (showSmart) {
                 rv.setImageViewResource(R.id.islandQrSmartCard,
                         light ? R.drawable.qr_smartcard_icon_light : R.drawable.qr_smartcard_icon);
-                android.content.Intent sc = new android.content.Intent(ctx, FocusActionReceiver.class);
-                sc.setAction(com.xiaomi.transitisland.hook.SmartCardHook.ACTION_OPEN);
-                PendingIntent ps = PendingIntent.getBroadcast(ctx, reqBase + 3, sc,
+                // v1.7.12：走透明 Activity 中转入场，确保通知栏大岛点击时拥有前台令牌，
+                // 避免后台 BroadcastReceiver 被 Android 14+ 背景启动限制拦截。
+                android.content.Intent sc = new android.content.Intent(
+                        ctx, SmartCardLaunchActivity.class);
+                sc.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                        | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                PendingIntent ps = PendingIntent.getActivity(ctx, reqBase + 3, sc,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 rv.setOnClickPendingIntent(R.id.islandQrSmartCard, ps);
             }

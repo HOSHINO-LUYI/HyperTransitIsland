@@ -727,7 +727,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="详细：展示更多内容；简洁：信息更少；自定义：可单独控制乘车码按钮"
+                    android:text="详细：展示更多内容；简洁：信息更少"
                     android:textColor="@color/text_third"
                     android:textSize="11.5sp" />
 
@@ -764,66 +764,63 @@
                         android:textColor="@color/src_toggle_text"
                         android:textSize="14sp" />
 
-                    <RadioButton
-                        android:id="@+id/rbTplCustom"
-                        android:layout_width="0dp"
-                        android:layout_height="42dp"
-                        android:layout_marginLeft="8dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/src_toggle_btn"
-                        android:button="@null"
-                        android:gravity="center"
-                        android:padding="0dp"
-                        android:text="自定义"
-                        android:textColor="@color/src_toggle_text"
-                        android:textSize="14sp" />
                 </LinearLayout>
 
-                <!-- v1.7.11：自定义模板下单独控制支付宝/微信乘车码按钮 -->
-                <LinearLayout
-                    android:id="@+id/customQrPanel"
+                <!-- v1.7.12：右上角按钮显示偏好直接放在两种模板下方，同时作用于详细/简洁模板 -->
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="vertical"
-                    android:visibility="gone">
+                    android:layout_marginTop="12dp"
+                    android:text="右上角按钮显示（详细、简洁模板均生效）"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <CheckBox
                         android:id="@+id/cbQrAlipay"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="显示支付宝乘车码按钮"
+                        android:layout_weight="1"
+                        android:minHeight="36dp"
+                        android:text="支付宝乘车码"
                         android:textColor="@color/text_primary"
-                        android:textSize="13.5sp" />
+                        android:textSize="13sp" />
 
                     <CheckBox
                         android:id="@+id/cbQrWechat"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:text="显示微信乘车码按钮"
+                        android:layout_weight="1"
+                        android:minHeight="36dp"
+                        android:text="微信乘车码"
                         android:textColor="@color/text_primary"
-                        android:textSize="13.5sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="可只保留其中一个，或两个都不勾选以隐藏全部乘车码按钮"
-                        android:textColor="@color/text_third"
-                        android:textSize="11.5sp" />
+                        android:textSize="13sp" />
                 </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="勾选后在大岛与小组件右上角显示对应按钮，可只保留其中一个或全部隐藏"
+                    android:textColor="@color/text_third"
+                    android:textSize="11sp" />
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="10dp"
                     android:background="@color/divider" />
 
                 <!-- v1.7.11：大岛/小组件「小米智能卡刷卡」按钮开关 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="10dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 

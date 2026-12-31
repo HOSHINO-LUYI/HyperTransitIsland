@@ -22,7 +22,8 @@ public final class SmartCardLauncher {
         AppLog.i("智能卡: 请求打开刷卡页");
         boolean opened = false;
         try {
-            opened = SmartCardHook.tryPublicLaunch(app);
+            // 传入原始 context：Activity 场景可携带前台窗口令牌，避免后台启动限制
+            opened = SmartCardHook.tryPublicLaunch(ctx);
         } catch (Throwable t) {
             AppLog.e("智能卡: 普通启动失败 " + t);
         }

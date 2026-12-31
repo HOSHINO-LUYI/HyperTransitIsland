@@ -183,12 +183,14 @@ public final class AppPrefs {
     // ── 大岛模板（v490） ────────────────────────────────
     public static String islandTemplate(Context c) {
         String s = sp(c).getString(K_TEMPLATE, TPL_DETAIL);
-        if (TPL_SIMPLE.equals(s) || TPL_CUSTOM.equals(s)) return s;
+        // v1.7.12：取消独立“自定义模板”，历史保存的 custom 回落到详细信息模板；
+        // 乘车码/智能卡显示偏好同时作用于详细与简洁两种模板。
+        if (TPL_SIMPLE.equals(s)) return TPL_SIMPLE;
         return TPL_DETAIL;
     }
 
     public static void setIslandTemplate(Context c, String tpl) {
-        if (!TPL_SIMPLE.equals(tpl) && !TPL_CUSTOM.equals(tpl)) tpl = TPL_DETAIL;
+        if (!TPL_SIMPLE.equals(tpl)) tpl = TPL_DETAIL;
         sp(c).edit().putString(K_TEMPLATE, tpl).apply();
     }
 
@@ -197,7 +199,7 @@ public final class AppPrefs {
     }
 
     public static boolean isCustomTemplate(Context c) {
-        return TPL_CUSTOM.equals(islandTemplate(c));
+        return false;
     }
 
     // ── v1.7.11：同步/查询间隔与乘车码按钮显示偏好 ────────────────
@@ -228,13 +230,11 @@ public final class AppPrefs {
     }
 
     public static boolean showAlipayQr(Context c) {
-        // 详细/简洁模板保持历史行为（显示）；自定义模板按用户勾选
-        if (!isCustomTemplate(c)) return true;
+        // v1.7.12：详细/简洁模板统一按用户勾选显示
         return alipayQrPref(c);
     }
 
     public static boolean showWechatQr(Context c) {
-        if (!isCustomTemplate(c)) return true;
         return wechatQrPref(c);
     }
 

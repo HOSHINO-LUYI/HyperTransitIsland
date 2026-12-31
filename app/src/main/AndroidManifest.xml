@@ -81,6 +81,14 @@
             </intent-filter>
         </activity>
 
+        <!-- v1.7.12：大岛通知栏「智能卡」按钮透明中转页，仅由 PendingIntent 拉起 -->
+        <activity
+            android:name=".SmartCardLaunchActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".LogActivity"
             android:exported="false"

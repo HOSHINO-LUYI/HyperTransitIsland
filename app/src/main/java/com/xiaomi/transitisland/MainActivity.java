@@ -2,10 +2,12 @@ package com.xiaomi.transitisland;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -17,12 +19,13 @@ import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
 import android.widget.Switch;
@@ -1787,27 +1790,41 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** v1.7.11：下拉选择手机同步手表 / 手表查询手机的间隔（1~5 秒） */
+    /** v1.7.12：自定义圆角弹窗选择手机同步手表 / 手表查询手机的间隔（1~5 秒） */
     private void showWatchIntervalMenu() {
-        if (tvWatchInterval == null) return;
         try {
-            PopupMenu pm = new PopupMenu(this, tvWatchInterval);
-            for (int sec = 1; sec <= 5; sec++) {
-                pm.getMenu().add(0, sec, sec, sec + "秒");
+            final Dialog dlg = new Dialog(this);
+            dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            dlg.setContentView(R.layout.dialog_sync_interval);
+            Window w = dlg.getWindow();
+            if (w != null) {
+                w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             }
-            pm.setOnMenuItemClickListener(item -> {
-                int sec = item.getItemId();
-                if (sec < 1 || sec > 5) return false;
-                AppPrefs.setWatchSyncSec(this, sec);
-                updateWatchIntervalUi();
-                WatchBridge.onSyncIntervalChanged();
-                Toast.makeText(this, "已设置为每 " + sec + " 秒同步/查询一次",
-                        Toast.LENGTH_SHORT).show();
-                return true;
-            });
-            pm.show();
+            final int cur = AppPrefs.watchSyncSec(this);
+            int[] ids = {R.id.btnSec1, R.id.btnSec2, R.id.btnSec3, R.id.btnSec4, R.id.btnSec5};
+            for (int i = 0; i < ids.length; i++) {
+                final int sec = i + 1;
+                TextView tv = dlg.findViewById(ids[i]);
+                if (tv == null) continue;
+                tv.setSelected(sec == cur);
+                tv.setOnClickListener(v -> {
+                    AppPrefs.setWatchSyncSec(this, sec);
+                    updateWatchIntervalUi();
+                    WatchBridge.onSyncIntervalChanged();
+                    Toast.makeText(this, "已设置为每 " + sec + " 秒同步/查询一次",
+                            Toast.LENGTH_SHORT).show();
+                    dlg.dismiss();
+                });
+            }
+            dlg.show();
+            if (w != null) {
+                int width = Math.min(dp(330),
+                        (int) (getResources().getDisplayMetrics().widthPixels * 0.88f));
+                w.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT);
+                w.setDimAmount(0.35f);
+            }
         } catch (Throwable t) {
-            AppLog.e("同步间隔下拉: " + t);
+            AppLog.e("同步间隔弹窗: " + t);
         }
     }
 

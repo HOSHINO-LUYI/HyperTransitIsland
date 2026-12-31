@@ -110,8 +110,7 @@ public final class SmartCardHook {
      */
     public static boolean openFromProcess(Context ctx) {
         if (ctx == null) return false;
-        Context c = ctx.getApplicationContext();
-        if (c == null) c = ctx;
+        Context c = ctx;
         PackageManager pm = c.getPackageManager();
         if (tryPublicLaunch(c, pm)) return true;
         // 3) 枚举包内全部 Activity，按刷卡/快捷/入口关键字优先（仅同进程 Hook 调用）
@@ -160,9 +159,7 @@ public final class SmartCardHook {
     /** 主 App 可尝试的普通入口：launcher Activity + 已知快捷 Activity，不做全量枚举。 */
     public static boolean tryPublicLaunch(Context ctx) {
         if (ctx == null) return false;
-        Context c = ctx.getApplicationContext();
-        if (c == null) c = ctx;
-        return tryPublicLaunch(c, c.getPackageManager());
+        return tryPublicLaunch(ctx, ctx.getPackageManager());
     }
 
     private static boolean tryPublicLaunch(Context c, PackageManager pm) {

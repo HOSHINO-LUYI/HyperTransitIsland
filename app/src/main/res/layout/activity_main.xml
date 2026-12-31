@@ -17,7 +17,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingLeft="16dp"
+        android:paddingTop="16dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="126dp">
 
         <!-- ── 顶部品牌区：图标 + 名称 + 地图数据源胶囊 ── -->
         <LinearLayout
