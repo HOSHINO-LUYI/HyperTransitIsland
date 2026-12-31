@@ -33,11 +33,14 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.xiaomi.transitisland.watch.WatchBridge;
+
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Locale;
 
 /**
  * v1.7.2：独立「关于」页。
@@ -56,6 +59,13 @@ public class AboutActivity extends Activity {
     private static final String LATEST_RELEASE_URL =
             "https://api.github.com/repos/" + GITHUB_OWNER + "/" + GITHUB_REPO
                     + "/releases/latest";
+    private static final String WEAR_GITHUB_REPO = "WatchTransit";
+    private static final String WEAR_RELEASES_URL =
+            "https://api.github.com/repos/" + GITHUB_OWNER + "/" + WEAR_GITHUB_REPO
+                    + "/releases?per_page=30";
+    private static final int WEAR_TYPE_NONE = 0;
+    private static final int WEAR_TYPE_STANDARD_BAND = 1;
+    private static final int WEAR_TYPE_SQUARE_ROUND = 2;
     private static final String COOLAPK_URL = "https://www.coolapk.com/u/22313034";
     private static final String[] CHANGELOG_URLS = new String[]{
             "https://cdn.jsdelivr.net/gh/" + GITHUB_OWNER + "/" + GITHUB_REPO
@@ -90,6 +100,14 @@ public class AboutActivity extends Activity {
     private Uri pendingApkUri;
     private boolean awaitingInstallPermission;
     private BroadcastReceiver apkDownloadReceiver;
+    private long wearDownloadId = -1L;
+    private String wearDownloadFileName;
+    private Dialog changelogDialogRef;
+    private String changelogPhoneRaw;
+    private String wearableChangelogRaw;
+    private String wearableChangelogError;
+    private boolean wearableChangelogLoaded;
+    private boolean wearableChangelogLoading;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -226,90 +244,264 @@ public class AboutActivity extends Activity {
 
     // ────────────────────────── GitHub Release 更新 ──────────────────────────
 
+    private static final class PhoneUpdate {
+        String version;
+        String notes;
+        String apkUrl;
+        String error;
+        boolean newer;
+    }
+
+    private static final class WearUpdate {
+        int category;
+        String deviceName;
+        String localVersion;
+        String remoteVersion;
+        String downloadUrl;
+        String fileName;
+        boolean hasUpdate;
+        String error;
+
+        String label() {
+            return category == WEAR_TYPE_STANDARD_BAND ? "标准版手环" : "方屏环表";
+        }
+    }
+
     private void checkForUpdate() {
         final TextView state = findViewById(R.id.tvUpdateState);
-        if (state != null) state.setText("正在检查 GitHub Release…");
+        if (state != null) state.setText("正在检查更新…");
         Toast.makeText(this, "正在检查更新", Toast.LENGTH_SHORT).show();
 
         new Thread(() -> {
-            String resultVersion = null;
-            String notes = null;
-            String apkUrl = null;
-            String error = null;
-            boolean newer = false;
-            try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(LATEST_RELEASE_URL)
-                        .openConnection();
-                conn.setConnectTimeout(12000);
-                conn.setReadTimeout(12000);
-                conn.setRequestMethod("GET");
-                conn.setRequestProperty("Accept", "application/vnd.github+json");
-                conn.setRequestProperty("User-Agent", "HyperTransitIsland-Android");
-
-                int code = conn.getResponseCode();
-                InputStream is = code >= 200 && code < 300
-                        ? conn.getInputStream() : conn.getErrorStream();
-                StringBuilder sb = new StringBuilder();
-                if (is != null) {
-                    BufferedReader reader = new BufferedReader(
-                            new InputStreamReader(is, "UTF-8"));
-                    String line;
-                    while ((line = reader.readLine()) != null) sb.append(line);
-                    reader.close();
+            PhoneUpdate phone = fetchPhoneUpdate();
+            WearUpdate wear = null;
+            String wearError = null;
+            String deviceName = WatchBridge.watchName();
+            int category = detectWearCategory(deviceName);
+            if (category != WEAR_TYPE_NONE) {
+                try {
+                    wear = fetchWearUpdate(category, deviceName);
+                    if (wear != null) wearError = wear.error;
+                } catch (Throwable t) {
+                    wearError = t.getMessage() == null ? t.toString() : t.getMessage();
+                    AppLog.e("checkWearUpdate: " + t);
                 }
-                conn.disconnect();
-
-                if (code < 200 || code >= 300) {
-                    throw new IllegalStateException("GitHub HTTP " + code);
-                }
-
-                org.json.JSONObject release = new org.json.JSONObject(sb.toString());
-                String tag = release.optString("tag_name", "");
-                resultVersion = tag.replaceFirst("^[vV]", "").trim();
-                notes = release.optString("body", "");
-                apkUrl = findApkAssetUrl(release.optJSONArray("assets"));
-                newer = compareVersion(resultVersion, versionName()) > 0;
-            } catch (Throwable t) {
-                error = t.getMessage() == null ? t.toString() : t.getMessage();
-                AppLog.e("checkForUpdate: " + t);
             }
-
-            final String remoteVersion = resultVersion;
-            final String releaseNotes = notes;
-            final String downloadUrl = apkUrl;
-            final String err = error;
-            final boolean hasUpdate = newer;
+            final PhoneUpdate fp = phone;
+            final WearUpdate fw = wear;
+            final String fwearErr = wearError;
             runOnUiThread(() -> {
                 if (isFinishing()) return;
-                if (err != null) {
-                    if (state != null) {
-                        state.setText("v" + versionName() + " · 检查失败，点击重试");
-                    }
-                    Toast.makeText(this, "检查更新失败：" + err, Toast.LENGTH_LONG).show();
+                boolean wearStarted = false;
+                String wearMessage = null;
+                if (fw != null && fw.hasUpdate && fw.downloadUrl != null) {
+                    wearStarted = startWearableDownload(fw);
+                    wearMessage = wearStarted
+                            ? (fw.label() + " v" + fw.remoteVersion + " 已开始下载（请自行安装）")
+                            : (fw.label() + " 安装包下载任务创建失败");
+                } else if (fw != null && fw.hasUpdate) {
+                    wearMessage = fw.label() + " 发现新版本，但未找到 RPK 安装包";
+                } else if (fw != null && fw.error != null && !fw.error.isEmpty()) {
+                    wearMessage = "穿戴设备检查失败：" + fw.error;
+                } else if (fw != null && fw.remoteVersion != null && !fw.remoteVersion.isEmpty()) {
+                    wearMessage = fw.label() + "已是最新版本（v" + fw.remoteVersion + "）";
+                } else if (fwearErr != null && !fwearErr.isEmpty()) {
+                    wearMessage = "穿戴设备检查失败：" + fwearErr;
+                }
+
+                if (fp.error != null) {
+                    String s = "v" + versionName() + " · 手机端检查失败";
+                    if (wearStarted) s += " · 穿戴端下载中";
+                    if (state != null) state.setText(s);
+                    String msg = "检查手机端更新失败：" + fp.error;
+                    if (wearMessage != null) msg += "\n" + wearMessage;
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
                     return;
                 }
-                if (hasUpdate && downloadUrl != null) {
+                if (fp.newer && fp.apkUrl != null) {
+                    String s = "发现新版本 v" + fp.version;
+                    if (wearStarted) s += " · " + fw.label() + "下载中";
+                    if (state != null) state.setText(s);
+                    showUpdateDialog(fp.version, fp.notes, fp.apkUrl);
+                    if (wearMessage != null) Toast.makeText(this, wearMessage, Toast.LENGTH_LONG).show();
+                } else if (fp.newer) {
+                    if (state != null) state.setText("v" + versionName() + " · 未找到 APK 资产");
+                    Toast.makeText(this, "发现 v" + fp.version + "，但 Release 中没有 APK",
+                            Toast.LENGTH_LONG).show();
+                    if (wearMessage != null) Toast.makeText(this, wearMessage, Toast.LENGTH_LONG).show();
+                } else if (wearStarted) {
                     if (state != null) {
-                        state.setText("发现新版本 v" + remoteVersion);
+                        state.setText("v" + versionName() + " · " + fw.label() + " v"
+                                + fw.remoteVersion + " 下载中");
                     }
-                    showUpdateDialog(remoteVersion, releaseNotes, downloadUrl);
-                } else if (hasUpdate) {
-                    if (state != null) {
-                        state.setText("v" + versionName() + " · 未找到 APK 资产");
-                    }
-                    Toast.makeText(this,
-                            "发现 v" + remoteVersion + "，但 Release 中没有 APK",
+                    Toast.makeText(this, "手机端已是最新版本；" + wearMessage,
+                            Toast.LENGTH_LONG).show();
+                } else if (wearMessage != null) {
+                    if (state != null) state.setText("v" + versionName() + " · " + wearMessage);
+                    Toast.makeText(this, "手机端已是最新版本；" + wearMessage,
                             Toast.LENGTH_LONG).show();
                 } else {
-                    if (state != null) {
-                        state.setText("v" + versionName() + " · 已是最新版本");
-                    }
-                    Toast.makeText(this,
-                            "已是最新版本（v" + versionName() + "）",
+                    if (state != null) state.setText("v" + versionName() + " · 已是最新版本");
+                    Toast.makeText(this, "已是最新版本（v" + versionName() + "）",
                             Toast.LENGTH_SHORT).show();
                 }
             });
         }, "hti-check-update").start();
+    }
+
+    private PhoneUpdate fetchPhoneUpdate() {
+        PhoneUpdate out = new PhoneUpdate();
+        try {
+            String raw = httpGet(LATEST_RELEASE_URL, 12000);
+            org.json.JSONObject release = new org.json.JSONObject(raw);
+            String tag = release.optString("tag_name", "");
+            out.version = tag.replaceFirst("^[vV]", "").trim();
+            out.notes = release.optString("body", "");
+            out.apkUrl = findApkAssetUrl(release.optJSONArray("assets"));
+            out.newer = compareVersion(out.version, versionName()) > 0;
+        } catch (Throwable t) {
+            out.error = t.getMessage() == null ? t.toString() : t.getMessage();
+            AppLog.e("checkForUpdate: " + t);
+        }
+        return out;
+    }
+
+    /**
+     * 按穿戴设备名称判断应检查哪一类安装包：
+     * 手环 10 / 11（非 Pro）→ 标准版手环通用包；
+     * 手环 9 Pro / 10 Pro、REDMI Watch 5 / 6 → 方屏环表通用包。
+     */
+    static int detectWearCategory(String name) {
+        if (name == null) return WEAR_TYPE_NONE;
+        String n = name.toLowerCase(Locale.US)
+                .replace(" ", "").replace("-", "").replace("_", "");
+        boolean band10Or11 = n.contains("手环10") || n.contains("手环11")
+                || n.contains("band10") || n.contains("band11");
+        if (band10Or11 && !n.contains("pro")) return WEAR_TYPE_STANDARD_BAND;
+        if (n.contains("手环9pro") || n.contains("band9pro") || n.contains("9pro")
+                || n.contains("手环10pro") || n.contains("band10pro") || n.contains("10pro")
+                || n.contains("n67cn") || n.contains("p67cn") || n.contains("p67tc")
+                || n.contains("redmiwatch5") || n.contains("红米手表5") || n.contains("红米watch5")
+                || n.contains("redmiwatch6") || n.contains("红米手表6") || n.contains("红米watch6")) {
+            return WEAR_TYPE_SQUARE_ROUND;
+        }
+        return WEAR_TYPE_NONE;
+    }
+
+    private WearUpdate fetchWearUpdate(int category, String deviceName) throws Exception {
+        WearUpdate out = new WearUpdate();
+        out.category = category;
+        out.deviceName = deviceName;
+        out.localVersion = WatchBridge.watchAppVersion();
+        String json = httpGet(WEAR_RELEASES_URL, 12000);
+        org.json.JSONArray releases = new org.json.JSONArray(json);
+        String prefix = category == WEAR_TYPE_STANDARD_BAND ? "band-" : "watch-";
+        String bestVer = null;
+        String bestUrl = null;
+        String bestName = null;
+        for (int i = 0; i < releases.length(); i++) {
+            org.json.JSONObject r = releases.optJSONObject(i);
+            if (r == null) continue;
+            if (r.optBoolean("draft", false) || r.optBoolean("prerelease", false)) continue;
+            String tag = r.optString("tag_name", "").trim();
+            if (!tag.toLowerCase(Locale.US).startsWith(prefix)) continue;
+            String ver = tag.substring(prefix.length()).replaceFirst("^[vV]", "").trim();
+            if (ver.isEmpty()) continue;
+            String url = null;
+            String name = null;
+            org.json.JSONArray assets = r.optJSONArray("assets");
+            if (assets != null) {
+                for (int j = 0; j < assets.length(); j++) {
+                    org.json.JSONObject asset = assets.optJSONObject(j);
+                    if (asset == null) continue;
+                    String assetName = asset.optString("name", "");
+                    String assetUrl = asset.optString("browser_download_url", "");
+                    if (!assetUrl.isEmpty() && assetName.toLowerCase(Locale.US).endsWith(".rpk")) {
+                        url = assetUrl;
+                        name = assetName;
+                        break;
+                    }
+                }
+            }
+            if (url == null || url.isEmpty()) continue;
+            if (bestVer == null || compareVersion(ver, bestVer) > 0) {
+                bestVer = ver;
+                bestUrl = url;
+                bestName = name;
+            }
+        }
+        if (bestVer == null) {
+            out.error = "未找到对应的穿戴设备发行版";
+            return out;
+        }
+        out.remoteVersion = bestVer;
+        out.downloadUrl = bestUrl;
+        out.fileName = (bestName != null && !bestName.trim().isEmpty())
+                ? bestName : ("WatchTransit-" + bestVer + ".rpk");
+        String local = out.localVersion == null ? "" : out.localVersion.trim().replaceFirst("^[vV]", "");
+        out.hasUpdate = local.isEmpty() || compareVersion(bestVer, local) > 0;
+        return out;
+    }
+
+    private boolean startWearableDownload(WearUpdate update) {
+        try {
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm == null) {
+                Toast.makeText(this, "系统下载服务不可用", Toast.LENGTH_LONG).show();
+                return false;
+            }
+            String fileName = update.fileName == null ? "" : update.fileName.trim();
+            if (fileName.isEmpty()) fileName = "WatchTransit-" + update.remoteVersion + ".rpk";
+            fileName = fileName.replace('/', '_').replace('\\', '_');
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(update.downloadUrl));
+            request.setMimeType("application/octet-stream");
+            request.setTitle(update.label() + " v" + update.remoteVersion);
+            request.setDescription("正在下载穿戴设备安装包（下载后请自行安装）");
+            request.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(true);
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            wearDownloadId = dm.enqueue(request);
+            wearDownloadFileName = fileName;
+            Toast.makeText(this, "已开始下载" + update.label() + " v" + update.remoteVersion
+                    + " 安装包，下载后请自行安装", Toast.LENGTH_LONG).show();
+            return true;
+        } catch (Throwable t) {
+            AppLog.e("startWearableDownload: " + t);
+            Toast.makeText(this, "创建穿戴设备下载任务失败：" + t.getMessage(),
+                    Toast.LENGTH_LONG).show();
+            return false;
+        }
+    }
+
+    private String httpGet(String urlString, int timeoutMs) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(urlString).openConnection();
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            conn.setRequestProperty("User-Agent", "HyperTransitIsland-Android");
+            int code = conn.getResponseCode();
+            InputStream is = code >= 200 && code < 300
+                    ? conn.getInputStream() : conn.getErrorStream();
+            StringBuilder sb = new StringBuilder();
+            if (is != null) {
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(is, "UTF-8"))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) sb.append(line);
+                }
+            }
+            if (code < 200 || code >= 300) {
+                throw new IllegalStateException("GitHub HTTP " + code);
+            }
+            return sb.toString();
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private String findApkAssetUrl(org.json.JSONArray assets) {
@@ -401,6 +593,33 @@ public class AboutActivity extends Activity {
                     return;
                 }
                 long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+                if (id == wearDownloadId) {
+                    DownloadManager wdm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    if (wdm == null) return;
+                    try (Cursor cursor = wdm.query(
+                            new DownloadManager.Query().setFilterById(id))) {
+                        if (cursor != null && cursor.moveToFirst()) {
+                            int status = cursor.getInt(cursor.getColumnIndexOrThrow(
+                                    DownloadManager.COLUMN_STATUS));
+                            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                                String name = wearDownloadFileName == null
+                                        ? "RPK 安装包" : wearDownloadFileName;
+                                Toast.makeText(AboutActivity.this,
+                                        "穿戴设备安装包已下载：" + name + "，请前往下载目录自行安装",
+                                        Toast.LENGTH_LONG).show();
+                            } else if (status == DownloadManager.STATUS_FAILED) {
+                                int reason = cursor.getInt(cursor.getColumnIndexOrThrow(
+                                        DownloadManager.COLUMN_REASON));
+                                Toast.makeText(AboutActivity.this,
+                                        "穿戴设备安装包下载失败（" + reason + "），请稍后重试",
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    } catch (Throwable t) {
+                        AppLog.e("wearDownloadComplete: " + t);
+                    }
+                    return;
+                }
                 if (id != apkDownloadId) return;
 
                 DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
@@ -593,12 +812,143 @@ public class AboutActivity extends Activity {
         message.setVisibility(View.GONE);
         message.setText("");
         content.setVisibility(View.VISIBLE);
-        renderChangelog(content, raw);
+        changelogDialogRef = dialog;
+        changelogPhoneRaw = raw;
+        renderChangelogWithWearable(content, raw);
         primary.setEnabled(true);
         primary.setAlpha(1f);
         primary.setText("关闭");
         primary.setOnClickListener(v -> dialog.dismiss());
         secondary.setVisibility(View.GONE);
+    }
+
+    /** 手机端当前版本日志之后，再附上穿戴设备最新快捷应用发行版的更新日志。 */
+    private void renderChangelogWithWearable(LinearLayout content, String phoneRaw) {
+        if (wearableChangelogLoaded) {
+            if (wearableChangelogRaw != null && !wearableChangelogRaw.trim().isEmpty()) {
+                renderChangelog(content, phoneRaw + "\n\n" + wearableChangelogRaw);
+            } else {
+                renderChangelog(content, phoneRaw);
+                String err = (wearableChangelogError == null || wearableChangelogError.isEmpty())
+                        ? "穿戴设备更新日志暂时不可用"
+                        : "穿戴设备更新日志获取失败：" + wearableChangelogError;
+                content.addView(createChangelogParagraph(err));
+            }
+        } else {
+            renderChangelog(content, phoneRaw);
+            content.addView(createChangelogParagraph("正在加载穿戴设备更新日志…"));
+            if (!wearableChangelogLoading) startWearableChangelogFetch();
+        }
+    }
+
+    private void startWearableChangelogFetch() {
+        wearableChangelogLoading = true;
+        new Thread(() -> {
+            String raw = null;
+            String error = null;
+            try {
+                raw = fetchWearableChangelogSync();
+            } catch (Throwable t) {
+                error = t.getMessage() == null ? t.toString() : t.getMessage();
+                AppLog.e("wearableChangelog: " + t);
+            }
+            final String fraw = raw;
+            final String ferr = error;
+            runOnUiThread(() -> {
+                wearableChangelogLoading = false;
+                wearableChangelogLoaded = true;
+                wearableChangelogRaw = fraw;
+                wearableChangelogError = ferr;
+                if (isFinishing()) return;
+                Dialog d = changelogDialogRef;
+                LinearLayout content = d == null ? null : d.findViewById(R.id.dialogLinks);
+                if (d != null && d.isShowing() && content != null && changelogPhoneRaw != null) {
+                    renderChangelogWithWearable(content, changelogPhoneRaw);
+                }
+            });
+        }, "about-wearable-changelog").start();
+    }
+
+    /**
+     * 读取 WatchTransit 仓库的全部发行版，按分类取版本号最高的两个最新发行版：
+     * band-* 标准版手环、watch-* 方屏环表，拼成可渲染的 Markdown 片段。
+     */
+    private String fetchWearableChangelogSync() throws Exception {
+        String json = httpGet(WEAR_RELEASES_URL, 10000);
+        org.json.JSONArray releases = new org.json.JSONArray(json);
+        org.json.JSONObject bestBand = null;
+        org.json.JSONObject bestWatch = null;
+        String bandVer = null;
+        String watchVer = null;
+        for (int i = 0; i < releases.length(); i++) {
+            org.json.JSONObject r = releases.optJSONObject(i);
+            if (r == null) continue;
+            if (r.optBoolean("draft", false) || r.optBoolean("prerelease", false)) continue;
+            String tag = r.optString("tag_name", "").trim();
+            String lower = tag.toLowerCase(Locale.US);
+            if (lower.startsWith("band-")) {
+                String ver = tag.substring(5).replaceFirst("^[vV]", "").trim();
+                if (!ver.isEmpty() && (bandVer == null || compareVersion(ver, bandVer) > 0)) {
+                    bandVer = ver;
+                    bestBand = r;
+                }
+            } else if (lower.startsWith("watch-")) {
+                String ver = tag.substring(6).replaceFirst("^[vV]", "").trim();
+                if (!ver.isEmpty() && (watchVer == null || compareVersion(ver, watchVer) > 0)) {
+                    watchVer = ver;
+                    bestWatch = r;
+                }
+            }
+        }
+        if (bestBand == null && bestWatch == null) return null;
+        StringBuilder sb = new StringBuilder();
+        if (bestBand != null) {
+            appendWearableReleaseSection(sb, "标准版手环", bandVer,
+                    bestBand.optString("body", ""), "小米手环 10 / 11");
+        }
+        if (bestWatch != null) {
+            appendWearableReleaseSection(sb, "方屏环表", watchVer,
+                    bestWatch.optString("body", ""), "REDMI Watch 6");
+        }
+        return "## 穿戴设备更新日志\n" + sb;
+    }
+
+    private void appendWearableReleaseSection(StringBuilder sb, String label, String version,
+                                              String body, String devices) {
+        sb.append("\n\n### ").append(label).append(" v").append(version)
+                .append("（").append(devices).append("）");
+        String log = extractReleaseChangelog(body);
+        if (log == null || log.trim().isEmpty()) {
+            log = body == null ? "" : body.trim();
+        }
+        if (!log.isEmpty()) sb.append("\n\n").append(log.trim());
+    }
+
+    private String extractReleaseChangelog(String body) {
+        if (body == null || body.trim().isEmpty()) return null;
+        String normalized = body.replace("\r\n", "\n").replace('\r', '\n');
+        String[] lines = normalized.split("\n");
+        int start = -1;
+        int level = 0;
+        for (int i = 0; i < lines.length; i++) {
+            String t = lines[i].trim();
+            int lv = markdownHeadingLevel(t);
+            if (lv > 0 && (t.contains("更新日志")
+                    || t.toLowerCase(Locale.US).contains("changelog"))) {
+                start = i;
+                level = lv;
+                break;
+            }
+        }
+        if (start < 0) return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = start + 1; i < lines.length; i++) {
+            String t = lines[i].trim();
+            int lv = markdownHeadingLevel(t);
+            if (lv > 0 && lv <= level) break;
+            sb.append(lines[i]).append('\n');
+        }
+        return sb.toString().trim();
     }
 
     private void showChangelogError(Dialog dialog, TextView message, LinearLayout content,

@@ -205,8 +205,11 @@ android {
         // v1.7.10：修复在线更新弹窗长日志挤出操作按钮的问题。
         // v1.7.13：唯一测试线路改为重庆北站→四公里并内置完整状态演示；小米智能卡大岛图标缩小；
         //          首次安装/升级默认显示支付宝与微信乘车码按钮。
-        versionCode = 713
-        versionName = "1.7.13"
+        // v1.7.14：检查更新时按已连接穿戴设备检查 WatchTransit 对应发行版（手环 10/11 → 标准版手环包；
+        //          手环 9 Pro / 10 Pro、REDMI Watch 5 / 6 → 方屏环表包），有更新自动下载 RPK 不自动安装；
+        //          更新日志弹窗追加穿戴设备最新发行版更新日志。
+        versionCode = 714
+        versionName = "1.7.14"
         buildConfigField "String", "BUILD_TIME", "\"${appBuildTime}\""
         // 地图 Web API Key 优先读设置页保存值，此处为默认空值；
         // 空值时自动降级内置测试线路，不填也能运行。
