@@ -5,17 +5,37 @@
      行3 自绘 Bitmap 面板(68dp：轨道线最左端当前线胶囊 + 轨道+三节点 + 节点上方换乘胶囊/方向 + 站名14sp)
      行4 ETA(金色 14sp 左下) + 结束行程按钮(右下，左侧 Space 24dp 使按钮左移)
      深色液态玻璃背景 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- v1.7.17：不再铺地标背景，改「中性暗色卡底 + 右上角地标建筑角标」（原图裁剪、不放大）；
+     原有四行内容全部保持原样。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/islandRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_glass_bg"
-    android:orientation="vertical"
-    android:paddingLeft="20dp"
-    android:paddingTop="12dp"
-    android:paddingRight="14dp"
-    android:paddingBottom="10dp">
+    android:background="@drawable/widget_glass_bg">
+
+    <!-- v1.7.27：地标再往右移（marginRight 44→30dp）；动图换成透明底版本（原素材整帧是不透明深灰底，
+         铺在玻璃卡底上会有明显矩形边框），且只播一次（loop=1，抽帧到约 0.8s）。 -->
+    <ImageView
+        android:id="@+id/islandLandmarkDeco"
+        android:layout_width="202dp"
+        android:layout_height="95dp"
+        android:layout_gravity="top|right"
+        android:layout_marginTop="-6dp"
+        android:layout_marginRight="30dp"
+        android:alpha="0.92"
+        android:contentDescription="地标建筑"
+        android:scaleType="fitXY"
+        android:src="@drawable/landmark_anim_once_station" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingLeft="20dp"
+        android:paddingTop="12dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="6dp">
 
     <!-- 行1：大标题 + 右上角乘车码按钮 -->
     <LinearLayout
@@ -130,11 +150,14 @@
             android:scaleType="fitXY" />
     </LinearLayout>
 
-    <!-- 行4：ETA（左下）+ 结束行程按钮（右侧 Space 24dp 使其左移） -->
+    <!-- 行4：ETA（左下）+ 结束行程按钮（右侧 Space 24dp 使其左移）
+         v1.7.28：与行3的间距 8dp→2dp——桌面小组件里行3是 weight=1，
+         卡片可用高度不足时 68dp 轨道面板会被上下居中裁切（站名底部被切），
+         把这条间距让给行3就能完整显示轨道与站名。 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -167,4 +190,6 @@
             android:textSize="13dp"
             android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>
+

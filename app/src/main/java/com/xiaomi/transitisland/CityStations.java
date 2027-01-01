@@ -2188,5 +2188,68 @@ public final class CityStations {
         }
     }
 
-    
+    // ---------------------------------------------------------------- v1.7.30
+    /** 站名 → city id 反查索引（懒加载，全站表约 8000 余条） */
+    private static Map<String, String> STATION_CITY;
+    private static Map<String, String> STATION_CITY_EXACT;
+
+    private static void ensureStationCityIndex() {
+        if (STATION_CITY != null) return;
+        Map<String, String> noSuffix = new java.util.LinkedHashMap<>();
+        Map<String, String> exact = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, Map<String, String[]>> city : BY_CITY.entrySet()) {
+            String cityId = city.getKey();
+            for (String[] arr : city.getValue().values()) {
+                for (String st : arr) {
+                    String k = norm(st);
+                    if (k.isEmpty()) continue;
+                    if (!exact.containsKey(k)) exact.put(k, cityId);
+                    String base = k.endsWith("站") && k.length() > 2 ? k.substring(0, k.length() - 1) : k;
+                    if (!noSuffix.containsKey(base)) noSuffix.put(base, cityId);
+                }
+            }
+        }
+        STATION_CITY_EXACT = exact;
+        STATION_CITY = noSuffix;
+    }
+
+    private static String cityOfStation(String name) {
+        ensureStationCityIndex();
+        String k = norm(name);
+        if (k.isEmpty()) return null;
+        String c = STATION_CITY_EXACT.get(k);
+        if (c != null) return c;
+        if (k.endsWith("站") && k.length() > 2) {
+            c = STATION_CITY.get(k.substring(0, k.length() - 1));
+            if (c != null) return c;
+        }
+        return STATION_CITY.get(k);
+    }
+
+    /**
+     * v1.7.30：用一串站名判断这次行程属于哪个城市：命中站数最多的城市胜出，
+     * 全部未命中返回 null（调用方可回退到用户手动选择的城市）。
+     */
+    public static String detectCity(String[] names) {
+        if (names == null || names.length == 0) return null;
+        try {
+            Map<String, Integer> score = new LinkedHashMap<>();
+            String best = null;
+            int bestN = 0;
+            for (String n : names) {
+                String c = cityOfStation(n);
+                if (c == null) continue;
+                Integer v = score.get(c);
+                int cnt = (v == null ? 1 : v + 1);
+                score.put(c, cnt);
+                if (cnt > bestN) {
+                    bestN = cnt;
+                    best = c;
+                }
+            }
+            return best;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
 }

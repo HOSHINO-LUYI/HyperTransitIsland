@@ -351,6 +351,13 @@ public final class FocusParamBuilder {
         return buildCircleBadgeBmp(ctx, s.lineName, s.isBus);
     }
 
+    /**
+     * v1.7.27：桌面小组件地标动图的「一次性播放」哨兵。
+     * RemoteViews 每次推送都重建 ImageView 的 drawable，动画必然从头播；
+     * 记下上次下发动图时的行程关键帧，相同就不再下发，避免看起来在无限循环。
+     */
+    private static String lastWidgetLandmarkKey = "";
+
     private static String islandPicKey(NavState s) {
         if ("步行".equals(s.lineName)) return "miui.focus.pic_walker";
         String m = s.milestone == null ? "" : s.milestone;
@@ -1364,7 +1371,51 @@ public final class FocusParamBuilder {
      */
     static RemoteViews buildWidgetRv4(Context ctx, NavState s, RouteConfig route,
                                       PendingIntent endPi, int widthDp) {
-        RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.layout_widget);
+        // 桌面小组件：保留自定义深色玻璃卡底 + 静态地标角标（桌面上必须有卡底）
+        return buildCardRv(ctx, s, route, endPi, widthDp,
+                R.layout.layout_widget, false);
+    }
+
+    /**
+     * v1.7.19：大岛「简洁信息模板」专用卡片。内容与桌面小组件一致，
+     * 但不再设任何自定义卡底（交给系统默认渲染），地标放大并移到卡片中部偏右，
+     * 图片直接用 drawable 里的动态 webp。
+     */
+    static RemoteViews buildSimpleIslandRv(Context ctx, NavState s, RouteConfig route,
+                                           PendingIntent endPi, int widthDp) {
+        return buildCardRv(ctx, s, route, endPi, widthDp,
+                R.layout.layout_island_simple, true);
+    }
+
+    static RemoteViews buildCardRv(Context ctx, NavState s, RouteConfig route,
+                                   PendingIntent endPi, int widthDp,
+                                   int layoutRes, boolean islandMode) {
+        RemoteViews rv = new RemoteViews(ctx.getPackageName(), layoutRes);
+        try {
+            // v1.7.30：改用内置地标库（43 城 115 处，名称图标已合成到右下角）。
+            // 公交行程只在站名/邻近站命中地标时显示，未命中一律不显示（连通用图也不要）。
+            LandmarkLib.Lm lm = LandmarkLib.pickFor(s);
+            if (lm == null) {
+                rv.setViewVisibility(R.id.islandLandmarkDeco, 8 /* View.GONE */);
+                lastWidgetLandmarkKey = "";
+            } else if (islandMode) {
+                rv.setImageViewResource(R.id.islandLandmarkDeco, lm.resStatic);
+            } else {
+                // v1.7.27：桌面小组件用透明底动图，且「整段行程只播一次」——
+                // RemoteViews 每次 updateAppWidget 都会重新 setImageViewResource，
+                // drawable 被重建 → 动画从头播，外观上就是无限重复。
+                // 因此仅在「地标/线路/站点/终点/是否结束」变化时下发动图，其余推送下发静态整帧。
+                String lmKey = lm.slug + "|" + emptyTo(s.lineName, "")
+                        + "|" + emptyTo(s.curStation, "") + "|" + emptyTo(s.endName, "")
+                        + "|" + (s.remainStations <= 0 ? 1 : 0);
+                boolean playAnim = !lmKey.equals(lastWidgetLandmarkKey);
+                lastWidgetLandmarkKey = lmKey;
+                rv.setImageViewResource(R.id.islandLandmarkDeco,
+                        (playAnim && lm.hasAnim) ? lm.resAnim : lm.resStatic);
+            }
+        } catch (Throwable t) {
+            AppLog.e("卡片地标: " + t);
+        }
         String line = emptyTo(s.lineName, "公交地铁");
         String cur = emptyTo(s.curStation, "当前站");
         String end = emptyTo(s.endName, "终点");
@@ -1558,15 +1609,16 @@ public final class FocusParamBuilder {
                                                               NavState s, int widthDp) {
         float d = ctx.getResources().getDisplayMetrics().density;
         int wPx = Math.round(widthDp * d);
-        // v487：面板 68dp —— 顶部换乘胶囊行(14dp) + 轨道/节点(ty=33dp，当前线胶囊骑在轨道最左端)
-        // + 站名(14sp)
+        // v487：面板 68dp —— 顶部换乘胶囊行 + 轨道/节点(ty，当前线胶囊骑在轨道最左端) + 站名(14sp)
+        // v1.7.27：ty 33→38dp、顶部胶囊行 14→17dp：轨道与站名整体下移 5dp，
+        // 与底部「到达时间 · 结束行程」一行的间距相应缩小 5dp（面板总高不变，不挤压下面内容）。
         int hPx = Math.round(68f * d);
         android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(
                 Math.max(wPx, 1), Math.max(hPx, 1), android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas c = new android.graphics.Canvas(bmp);
         c.setDensity(ctx.getResources().getDisplayMetrics().densityDpi);
 
-        float ty = 33f * d;                 // 轨道/节点垂直中心
+        float ty = 38f * d;                 // 轨道/节点垂直中心（v1.7.27：33→38dp）
         float trackH = 12f * d;
         float trackR = trackH / 2f;
         int lineColor = currentLineColor(route, s);
@@ -1686,7 +1738,7 @@ public final class FocusParamBuilder {
         // —— 顶部胶囊行（pillCy=11dp，节点正上方）——
         //     换乘站：换入线胶囊 + 方向文字（"1号线 璧山方向"）；
         //     非换乘站：该站可换乘线路胶囊组（不含当前线，中心对齐节点）
-        float pillCy = 14f * d; // v511：11->14dp 离开Bitmap上边界，修复顶部被截
+        float pillCy = 17f * d; // v511：11->14dp 离开Bitmap上边界，修复顶部被截；v1.7.27：14->17dp 跟随轨道下移
         String planXferRaw = (route != null) ? route.xferLineAt(ci) : null;
         String planXfer = RouteConfig.shortLine(planXferRaw);
         String planDir = null;
@@ -1766,6 +1818,9 @@ public final class FocusParamBuilder {
         // —— 站名（14sp，当前白粗 / 其余 80%白；官方三槽位布局 + 右侧 20dp 渐隐） ——
         android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         tp.setTextSize(14f * d);
+        // v1.7.23：站名加一层极细的深色投影——地标建筑改为岛背景后，站名会压在建筑上，
+        // 投影保证白字在亮面玻璃/深蓝幕墙上的对比度（1.6dp 半径、0.8dp 下沉）。
+        tp.setShadowLayer(1.6f * d, 0f, 0.8f * d, 0xCC000000);
         tp.setTextAlign(android.graphics.Paint.Align.LEFT);
         float baseY = ty + 10f * d + 3f * d + 11f * d;
         float slotW = 0.25f * wPx;
@@ -1974,7 +2029,7 @@ public final class FocusParamBuilder {
         // day/night 自动适配深浅色；通知中心浅色场景覆盖为浅色乘车码图标）
         if (AppPrefs.isSimpleTemplate(ctx)) {
             try {
-                RemoteViews simple = buildWidgetRv4(ctx, s, route, endPi, 330);
+                RemoteViews simple = buildSimpleIslandRv(ctx, s, route, endPi, 330);
                 if (light) {
                     simple.setImageViewResource(R.id.islandQrAlipay, R.drawable.qr_alipay_icon_light);
                     simple.setImageViewResource(R.id.islandQrWechat, R.drawable.qr_wechat_icon_light);
@@ -1986,6 +2041,20 @@ public final class FocusParamBuilder {
             }
         }
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), layoutRes);
+
+        // v1.7.18：卡片不再设置任何自定义背景（用系统默认渲染），地标建筑放在中部偏右；
+        // 图片直接使用 drawable 里的动态 webp（首帧即完整建筑），交给系统解码，能播就播、不能播就是完整静止地标。
+        boolean worldLandmark = isWorldLandmark(s);
+        try {
+            LandmarkLib.Lm lm = LandmarkLib.pickFor(s);
+            if (lm == null) {
+                rv.setViewVisibility(R.id.islandLandmarkDeco, 8 /* View.GONE */);
+            } else {
+                rv.setImageViewResource(R.id.islandLandmarkDeco, lm.resStatic);
+            }
+        } catch (Throwable t) {
+            AppLog.e("大岛地标: " + t);
+        }
 
         // 行1：图标 + 标题（首站"上车站"，其余"已到达"，到达终点"已到达 xx 请下车"）+ 副标题
         rv.setImageViewBitmap(R.id.islandIcon, amapIconBmp(ctx));
@@ -2193,8 +2262,35 @@ public final class FocusParamBuilder {
             rv.setInt(R.id.islandChip1, "setBackgroundResource", R.drawable.pill_preview_light);
             rv.setInt(R.id.islandChip2, "setBackgroundResource", R.drawable.pill_preview_light);
             rv.setInt(R.id.islandChip3, "setBackgroundResource", R.drawable.pill_preview_light);
+            // v1.7.18：不再设置任何自定义卡底（交给系统默认渲染），只换地标建筑图
+            try {
+                LandmarkLib.Lm lm = LandmarkLib.pickFor(s);
+                if (lm == null) {
+                    rv.setViewVisibility(R.id.islandLandmarkDeco, 8 /* View.GONE */);
+                } else {
+                    rv.setImageViewResource(R.id.islandLandmarkDeco, lm.resStatic);
+                }
+            } catch (Throwable t) {
+                AppLog.e("大岛浅色地标: " + t);
+            }
         }
         return rv;
+    }
+
+    /** v1.7.15：站点名是否含“世界之窗”（有专属地标素材时优先用它） */
+    static boolean isWorldLandmark(NavState s) {
+        if (s == null) return false;
+        if (containsWorld(s.curStation) || containsWorld(s.endName)) return true;
+        if (s.upcoming != null) {
+            for (String u : s.upcoming) {
+                if (containsWorld(u)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsWorld(String v) {
+        return v != null && v.contains("世界之窗");
     }
 
     /** v1.0：副标题富文本——线路名按标准色着色 + 方向 + 后缀（RemoteViews 局部变色） */

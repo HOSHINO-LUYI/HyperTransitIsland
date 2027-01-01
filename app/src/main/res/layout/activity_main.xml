@@ -84,18 +84,28 @@
             android:background="@color/divider" />
 
         <!-- v1.6.6：Root 主页行程卡片（置顶；去掉外层卡片边框，直接展示小组件模板行程卡） -->
-        <LinearLayout
+        <!-- v1.7.17：卡片右上角地标建筑，应用内用动画层播放动态 WebP（系统侧 RemoteViews 只能静态） -->
+        <FrameLayout
             android:id="@+id/cardTripRoot"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:orientation="vertical"
             android:visibility="gone">
+
+            <!-- v1.7.27：主页卡只显示静态地标图（不要动图），位置跟小组件一起右移到 marginRight 30dp -->
+            <com.xiaomi.transitisland.LandmarkLayer
+                android:id="@+id/islandLandmark"
+                android:layout_width="202dp"
+                android:layout_height="95dp"
+                android:layout_gravity="top|right"
+                android:layout_marginTop="-6dp"
+                android:layout_marginRight="30dp"
+                android:visibility="gone" />
 
             <include
                 android:id="@+id/islandRoot"
                 layout="@layout/layout_widget" />
-        </LinearLayout>
+        </FrameLayout>
 
         <!-- ── v1.6.0：Root 模式主页（精简版：标题 + 状态 + 主按钮） ── -->
         <LinearLayout
@@ -1056,5 +1066,6 @@
     <!-- v1.6.5：底部悬浮导航栏（主页 / 设置） -->
     <include layout="@layout/layout_bottom_nav" />
 </FrameLayout>
+
 
 

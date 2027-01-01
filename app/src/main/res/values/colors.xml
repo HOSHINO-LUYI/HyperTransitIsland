@@ -28,7 +28,7 @@
     <!-- 信息区浅灰面板（panel_gray 使用） -->
     <color name="pill_gray_bg">#EDEFF2</color>
     <!-- 小组件文字颜色（浅色模式：白底深字） -->
-    <!-- v478：小组件恒为深紫玻璃背景，文字统一白色系（深浅色模式一致） -->
+    <!-- v1.7.15：小组件恒为深色地标建筑背景（已去紫色），文字统一白色系（深浅色模式一致） -->
     <color name="widget_title">#FFFFFFFF</color>
     <color name="widget_sub">#B3FFFFFF</color>
     <color name="widget_xfer">#B3FFFFFF</color>

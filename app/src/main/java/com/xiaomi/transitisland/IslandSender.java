@@ -523,6 +523,18 @@ public final class IslandSender {
     private static RemoteViews buildNotifBigCard(Context ctx, NavState s, RouteConfig route,
                                                  PendingIntent endPi) {
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.layout_notif_card);
+        // v1.7.18：通知中心大卡也不设置任何自定义背景（用系统默认渲染），
+        // 地标建筑放中部偏右，图片用 drawable 里的动态 webp（首帧即完整建筑）
+        try {
+            LandmarkLib.Lm lm = LandmarkLib.pickFor(s);
+            if (lm == null) {
+                rv.setViewVisibility(R.id.notifLandmarkDeco, 8 /* View.GONE */);
+            } else {
+                rv.setImageViewResource(R.id.notifLandmarkDeco, lm.resStatic);
+            }
+        } catch (Throwable t) {
+            AppLog.e("通知大卡地标: " + t);
+        }
         String line = (s.lineName == null || s.lineName.isEmpty() ? "公交地铁" : s.lineName);
         String dir = (s.direction == null) ? "" : s.direction;
         String cur = (s.curStation == null || s.curStation.isEmpty()) ? "当前站" : s.curStation;

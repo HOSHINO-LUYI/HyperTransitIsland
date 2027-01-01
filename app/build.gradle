@@ -208,8 +208,10 @@ android {
         // v1.7.14：检查更新时按已连接穿戴设备检查 WatchTransit 对应发行版（手环 10/11 → 标准版手环包；
         //          手环 9 Pro / 10 Pro、REDMI Watch 5 / 6 → 方屏环表包），有更新自动下载 RPK 不自动安装；
         //          更新日志弹窗追加穿戴设备最新发行版更新日志。
-        versionCode = 714
-        versionName = "1.7.14"
+        // v1.7.15：大岛/通知栏焦点通知卡片/4×2 桌面小组件去掉原紫色背景，改为地标建筑背景
+        //          （移植 OPPO 流体云地标建筑素材：全国通用地铁站地标，站点含“世界之窗”时用世界之窗地标）。
+        versionCode = 730
+        versionName = "1.7.30"
         buildConfigField "String", "BUILD_TIME", "\"${appBuildTime}\""
         // 地图 Web API Key 优先读设置页保存值，此处为默认空值；
         // 空值时自动降级内置测试线路，不填也能运行。
@@ -259,6 +261,9 @@ dependencies {
     // 打包进 APK 会遮蔽真实实现（参考 HyperMusicCover 同款用法）
     compileOnly("io.github.libxposed:api:102.0.0")
 }
+
+
+
 
 
 

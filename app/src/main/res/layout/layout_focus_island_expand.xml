@@ -5,16 +5,34 @@
      行3 当前站胶囊 + 后两站白蓝胶囊 + 换乘线路徽标 + 省略号 + 终点胶囊
      行4 ETA + 结束按钮
      全部使用 RemoteViews 白名单组件（LinearLayout / TextView / ImageView）。 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- v1.7.18：大岛不再设置任何自定义背景（交给系统默认渲染），地标建筑改为中部偏右的
+     装饰层，尺寸放大；图片直接使用 drawable 里的动态 webp，交给系统解码（首帧即完整建筑）。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/islandRoot"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingLeft="14dp"
-    android:paddingTop="10dp"
-    android:paddingRight="14dp"
-    android:paddingBottom="10dp">
+    android:layout_height="wrap_content">
+
+    <!-- 地标建筑：160dp 宽，垂直居中、水平约 68% 处（对齐红圈位置） -->
+    <ImageView
+        android:id="@+id/islandLandmarkDeco"
+        android:layout_width="160dp"
+        android:layout_height="94dp"
+        android:layout_gravity="right|center_vertical"
+        android:layout_marginRight="42dp"
+        android:alpha="0.95"
+        android:contentDescription="地标建筑"
+        android:scaleType="fitCenter"
+        android:src="@drawable/landmark_full_station" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="14dp"
+        android:paddingTop="10dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="10dp">
 
     <!-- 行1：导航图标 + 标题/副标题 + 票价 -->
     <LinearLayout
@@ -459,4 +477,5 @@
             android:textSize="12dp"
             android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>

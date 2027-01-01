@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 小组件空态：无行程 / 行程结束时显示 -->
+<!-- 小组件空态：无行程 / 行程结束时显示（v1.7.17：中性暗色卡底，不铺地标背景） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetEmptyRoot"
     android:layout_width="match_parent"

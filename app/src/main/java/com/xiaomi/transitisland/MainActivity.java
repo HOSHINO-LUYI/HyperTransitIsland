@@ -7,7 +7,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
+import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -77,8 +80,12 @@ public class MainActivity extends Activity {
     private LinearLayout watchAlert;
     private View watchFaceBg;
     private TextView tvWatchHint;
-    /** v1.6.4：Root 主页行程卡片（对齐桌面小组件模板） */
-    private LinearLayout cardTripRoot;
+    /** v1.6.4：Root 主页行程卡片（对齐桌面小组件模板）；v1.7.17 叠一层右上角地标动画 */
+    private View cardTripRoot;
+    /** v1.7.17：应用内行程卡片右上角地标建筑动画层（仅覆盖角标区域，不再铺整卡） */
+    private LandmarkLayer islandLandmark;
+    private View islandTripCard;
+    private String landmarkKey = "";
     private TextView islandTitle, islandSub, islandEta, islandEndBtn;
     private ImageView islandTrack, islandTrainIcon, islandQrAlipay, islandQrWechat, islandQrSmartCard;
     private TextView tvTripLine, tvTripSub, tvTripCur, tvTripNext, tvTripRemain, tvTripEta, tvTripFare;
@@ -184,6 +191,9 @@ public class MainActivity extends Activity {
         updateWatchIntervalUi();
         // v1.6.4：Root 主页行程卡片（小组件模板）
         cardTripRoot = findViewById(R.id.cardTripRoot);
+        islandTripCard = findViewById(R.id.islandRoot);
+        islandLandmark = findViewById(R.id.islandLandmark);
+        applyHomeCardBg();   // v1.7.27：主页卡底改回旧紫色玻璃
         islandTitle = findViewById(R.id.islandTitle);
         islandSub = findViewById(R.id.islandSub);
         islandTrack = findViewById(R.id.islandTrack);
@@ -1886,6 +1896,7 @@ public class MainActivity extends Activity {
         boolean running = s != null && s.active && !s.ended;
         if (!running) {
             cardTripRoot.setVisibility(View.GONE);
+            stopLandmarkAnim();
             return;
         }
         cardTripRoot.setVisibility(View.VISIBLE);
@@ -1912,6 +1923,68 @@ public class MainActivity extends Activity {
             }
         }
         wireQrButtons();
+        applyLandmarkAnim(s);
+    }
+
+    /** v1.7.27：主页行程卡地标——用户要求「只显示静态地标图，不要动图」，
+     *  因此这里直接给 LandmarkLayer 一张带 alpha 的静态整帧 PNG（landmark_full_*），
+     *  不再走 AnimatedImageDrawable，也不占 CPU 逐帧重绘。 */
+    private void applyLandmarkAnim(NavState s) {
+        if (islandLandmark == null || islandTripCard == null || s == null) return;
+        // v1.7.30：主页卡也走内置地标库（静态图）；公交未命中地标时整块不显示
+        LandmarkLib.Lm lm = LandmarkLib.pickFor(s);
+        if (lm == null) {
+            landmarkKey = "";
+            islandLandmark.setVisibility(View.GONE);
+            try {
+                View deco = islandTripCard.findViewById(R.id.islandLandmarkDeco);
+                if (deco != null) deco.setVisibility(View.GONE);
+            } catch (Throwable ignored) {}
+            return;
+        }
+        String key = lm.slug + "|" + s.lineName + "|" + s.curStation + "|" + s.endName;
+        if (key.equals(landmarkKey) && islandLandmark.getVisibility() == View.VISIBLE) return;
+        landmarkKey = key;
+        try {
+            // 隐藏布局里那份（小组件共用的 ImageView），改用自绘层显示静态地标
+            View deco = islandTripCard.findViewById(R.id.islandLandmarkDeco);
+            if (deco != null) deco.setVisibility(View.INVISIBLE);
+            islandLandmark.setLandmarkDrawable(getDrawable(lm.resStatic));
+            islandLandmark.setVisibility(View.VISIBLE);
+        } catch (Throwable t) {
+            AppLog.e("地标静态图: " + t);
+            View deco = islandTripCard.findViewById(R.id.islandLandmarkDeco);
+            if (deco != null) deco.setVisibility(View.VISIBLE);
+            islandLandmark.setVisibility(View.GONE);
+            landmarkKey = "";
+        }
+    }
+
+    /** v1.7.27：主页行程卡专用紫色玻璃卡底（恢复 v1.7.14 及以前的紫色）；
+     *  include 进来的 layout_widget 自带炭黑卡底，这里把它清掉让下面的紫色露出来。 */
+    private void applyHomeCardBg() {
+        try {
+            if (islandTripCard != null) islandTripCard.setBackground(null);
+            if (cardTripRoot != null) {
+                cardTripRoot.setBackgroundResource(R.drawable.widget_glass_bg_purple);
+            }
+        } catch (Throwable t) {
+            AppLog.e("主页卡底: " + t);
+        }
+    }
+
+    /** v1.7.17：行程结束后停止动画、恢复静态角标，下次行程重新播放 */
+    private void stopLandmarkAnim() {
+        if (islandLandmark != null) {
+            islandLandmark.stopAnim();
+            islandLandmark.setVisibility(View.GONE);
+        }        if (islandTripCard != null) {
+            try {
+                View deco = islandTripCard.findViewById(R.id.islandLandmarkDeco);
+                if (deco != null) deco.setVisibility(View.VISIBLE);
+            } catch (Throwable ignored) {}
+        }
+        landmarkKey = "";
     }
 
     /** v1.6.4/v1.7.11：主页行程卡乘车码与智能卡按钮（与小组件同一套显隐偏好/意图） */

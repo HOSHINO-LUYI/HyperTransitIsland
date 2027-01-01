@@ -5,15 +5,32 @@
      站点胶囊序列（当前橙 + 后两站白蓝 + 省略号 + 终点金 + 换乘徽标）
      换乘提示 + 结束行程按钮。
      仅使用 RemoteViews 白名单组件（LinearLayout / TextView / ImageView）。 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- v1.7.18：通知中心大卡不再设置任何自定义背景（交给系统默认渲染），地标建筑改为中部偏右装饰层，图片用 drawable 动态 webp -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/notifRoot"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingLeft="14dp"
-    android:paddingTop="10dp"
-    android:paddingRight="14dp"
-    android:paddingBottom="10dp">
+    android:layout_height="wrap_content">
+
+    <ImageView
+        android:id="@+id/notifLandmarkDeco"
+        android:layout_width="160dp"
+        android:layout_height="94dp"
+        android:layout_gravity="right|center_vertical"
+        android:layout_marginRight="42dp"
+        android:alpha="0.95"
+        android:contentDescription="地标建筑"
+        android:scaleType="fitCenter"
+        android:src="@drawable/landmark_full_station" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="14dp"
+        android:paddingTop="10dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="10dp">
 
     <!-- 行1：图标 + 标题/副标题 + 票价 -->
     <LinearLayout
@@ -268,4 +285,5 @@
             android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>
